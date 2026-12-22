@@ -554,9 +554,20 @@
                     .replace(/\b\w/g, (c) => c.toUpperCase());
             }
 
+            // Playlist and segment names such as "master", "index-f3-v1-a1" or "seg-12"
+            function isGenericSegment(name) {
+                return /^(master|index|playlist|manifest|stream|chunklist|chunk|segment|seg|fragment|frag|prog_index|media|hls|dash)\d*([-_.,].*)?$/i.test(name);
+            }
+
+            // Several words, at least two of them made only of letters, unlike a random ID
+            function looksLikeTitle(name) {
+                const words = name.split(/[-_+.\s]+/).filter((word) => /^[\p{L}\p{M}]{2,}$/u.test(word));
+                return words.length >= 2;
+            }
+
             function extractCandidateTitle(referer, streamUrl) {
-                const urls = [referer, streamUrl].filter(Boolean);
-                for (const u of urls) {
+                for (const u of [referer, streamUrl]) {
+                    if (!u) continue;
                     try {
                         let parsed;
                         try {
@@ -566,7 +577,7 @@
                         }
 
                         const codeMatch = parsed.pathname.match(/\b([a-zA-Z]{2,8}[-_]\d{2,6})\b/);
-                        if (codeMatch) {
+                        if (codeMatch && !isGenericSegment(codeMatch[1])) {
                             return codeMatch[1].toUpperCase();
                         }
 
@@ -593,7 +604,11 @@
 
                         for (let i = segments.length - 1; i >= 0; i--) {
                             let seg = decodeURIComponent(segments[i]);
-                            seg = seg.replace(/\.(html?|php|aspx?|jsp|m3u8|mpd|mp4|ts|m4s)$/i, "");
+                            seg = seg.replace(/\.(html?|php|aspx?|jsp|m3u8|mpd|mp4|ts|m4s|txt)$/i, "");
+                            seg = seg.replace(/_?,[^/]*\.urlset$/i, "");
+                            if (isGenericSegment(seg)) continue;
+                            // Folders in a stream URL are mostly IDs, so only use ones that read like a title
+                            if (u === streamUrl && i < segments.length - 1 && !looksLikeTitle(seg)) continue;
                             const lower = seg.toLowerCase();
                             if (!ignoreWords.has(lower) && seg.length > 2 && !/^\d+$/.test(seg)) {
                                 return sanitizeTitleString(seg);
