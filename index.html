@@ -1,550 +1,974 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="tokyo-night" data-view="start">
     <head>
         <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <title>cURL to yt-dlp Converter</title>
-        <link rel="icon" type="image/x-icon" href="images/icon.png" />
-        <script src="https://cdn.tailwindcss.com"></script>
-        <link
-            href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap"
-            rel="stylesheet"
-        />
+        <meta name="description" content="Paste a cURL command from your browser and get a yt-dlp command that works." />
+        <meta name="theme-color" content="#13141c" />
+        <link rel="icon" type="image/png" href="images/icon.png" />
+        <link rel="preload" href="fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin />
+        <script>
+            // Apply the saved theme before the first paint so the page never flashes another one
+            try {
+                const saved = localStorage.getItem("theme");
+                if (/^[a-z0-9-]+$/.test(saved || "")) document.documentElement.dataset.theme = saved;
+            } catch (_) {}
+        </script>
         <style>
+            /* "optional" never swaps fonts after text is visible, so nothing reflows */
+            @font-face {
+                font-family: "JetBrains Mono";
+                src: url("fonts/jetbrains-mono-latin.woff2") format("woff2");
+                font-weight: 400 700;
+                font-display: optional;
+            }
+
+            /* Theme colors from omarchy.org */
+            [data-theme="tokyo-night"] { --bg-deep: #13141c; --bg: #1a1b26; --surface: #1f2230; --surface-2: #24283b; --border-strong: #414868; --text: #c0caf5; --brand: #9ece6a; --brand-ink: #0c0e10; --field-dim: #39482e; --field-mid: #678549; --selection: #292e42; color-scheme: dark; --accent-mix: 100%; }
+            [data-theme="catppuccin"] { --bg-deep: #161622; --bg: #1e1e2e; --surface: #282839; --surface-2: #313244; --border-strong: #585b70; --text: #cdd6f4; --brand: #89b4fa; --brand-ink: #0c0e10; --field-dim: #34415c; --field-mid: #5b76a4; --selection: #45475a; color-scheme: dark; --accent-mix: 100%; }
+            [data-theme="catppuccin-latte"] { --bg-deep: #e3e4e8; --bg: #eff1f5; --surface: #f8f9fb; --surface-2: #e3e4e8; --border-strong: #acb0be; --text: #4c4f69; --brand: #1e66f5; --brand-ink: #fff; --field-dim: #a0b6e4; --field-mid: #6491ec; --selection: #ccd0da; color-scheme: light; --accent-mix: 50%; }
+            [data-theme="ethereal"] { --bg-deep: #040816; --bg: #060b1e; --surface: #0c122c; --surface-2: #131a3a; --border-strong: #6d7db6; --text: #ffcead; --brand: #7d82d9; --brand-ink: #0c0e10; --field-dim: #282b4c; --field-mid: #4f538d; --selection: #252e56; color-scheme: dark; --accent-mix: 100%; }
+            [data-theme="everforest"] { --bg-deep: #21272c; --bg: #2d353b; --surface: #303a40; --surface-2: #343f44; --border-strong: #475258; --text: #d3c6aa; --brand: #7fbbb3; --brand-ink: #0c0e10; --field-dim: #374c4c; --field-mid: #587f7b; --selection: #3d484d; color-scheme: dark; --accent-mix: 100%; }
+            [data-theme="flexoki-light"] { --bg-deep: #f2efe4; --bg: #fffcf0; --surface: #f9f6ea; --surface-2: #f2efe4; --border-strong: #b7b5ac; --text: #100f0f; --brand: #205ea6; --brand-ink: #fff; --field-dim: #aabac9; --field-mid: #6b90b9; --selection: #cecdc3; color-scheme: light; --accent-mix: 50%; }
+            [data-theme="gruvbox"] { --bg-deep: #1e1e1e; --bg: #282828; --surface: #32302f; --surface-2: #3c3836; --border-strong: #665c54; --text: #d4be98; --brand: #7daea3; --brand-ink: #0c0e10; --field-dim: #354440; --field-mid: #56746d; --selection: #504945; color-scheme: dark; --accent-mix: 100%; }
+            [data-theme="hackerman"] { --bg-deep: #080910; --bg: #0b0c16; --surface: #10121f; --surface-2: #151828; --border-strong: #2d3450; --text: #ddf7ff; --brand: #82fb9c; --brand-ink: #0c0e10; --field-dim: #2b5037; --field-mid: #539e65; --selection: #1f253a; color-scheme: dark; --accent-mix: 100%; }
+            [data-theme="kanagawa"] { --bg-deep: #17171e; --bg: #1f1f28; --surface: #202838; --surface-2: #223249; --border-strong: #54546d; --text: #dcd7ba; --brand: #dcd7ba; --brand-ink: #0c0e10; --field-dim: #4e4c47; --field-mid: #8f8c7c; --selection: #363646; color-scheme: dark; --accent-mix: 100%; }
+            [data-theme="last-horizon"] { --bg-deep: #090809; --bg: #0c0b0c; --surface: #0c0b0c; --surface-2: #0c0b0c; --border-strong: #584e51; --text: #fafcfb; --brand: #b59790; --brand-ink: #0c0e10; --field-dim: #3a322f; --field-mid: #72605c; --selection: #584e51; color-scheme: dark; --accent-mix: 100%; }
+            [data-theme="lumon"] { --bg-deep: #101b21; --bg: #16242d; --surface: #182836; --surface-2: #1b2d40; --border-strong: #304860; --text: #f2fcff; --brand: #8bc9eb; --brand-ink: #0c0e10; --field-dim: #314956; --field-mid: #5a839a; --selection: #243d56; color-scheme: dark; --accent-mix: 100%; }
+            [data-theme="lupine"] { --bg-deep: #ececec; --bg: #fafafa; --surface: #fff; --surface-2: #ececec; --border-strong: #9e9e9e; --text: #000; --brand: #3264eb; --brand-ink: #fff; --field-dim: #aab9e2; --field-mid: #7392e6; --selection: #d0d0d0; color-scheme: light; --accent-mix: 50%; }
+            [data-theme="matte-black"] { --bg-deep: #0d0d0d; --bg: #121212; --surface: #181818; --surface-2: #1e1e1e; --border-strong: #333; --text: #eaeaea; --brand: #e68e0d; --brand-ink: #0c0e10; --field-dim: #4b310a; --field-mid: #925b0b; --selection: #2a2a2a; color-scheme: dark; --accent-mix: 100%; }
+            [data-theme="miasma"] { --bg-deep: #191919; --bg: #222; --surface: #272727; --surface-2: #2c2c2c; --border-strong: #666; --text: #c2c2b0; --brand: #78824b; --brand-ink: #0c0e10; --field-dim: #313423; --field-mid: #515735; --selection: #383838; color-scheme: dark; --accent-mix: 70%; }
+            [data-theme="nord"] { --bg-deep: #222730; --bg: #2e3440; --surface: #343b49; --surface-2: #3b4252; --border-strong: #4c566a; --text: #d8dee9; --brand: #81a1c1; --brand-ink: #0c0e10; --field-dim: #384452; --field-mid: #596e85; --selection: #434c5e; color-scheme: dark; --accent-mix: 100%; }
+            [data-theme="osaka-jade"] { --bg-deep: #0c1512; --bg: #111c18; --surface: #1a2a22; --surface-2: #23372b; --border-strong: #53685b; --text: #f7e8b2; --brand: #509475; --brand-ink: #0c0e10; --field-dim: #1e372c; --field-mid: #35614d; --selection: #32473b; color-scheme: dark; --accent-mix: 100%; }
+            [data-theme="retro-82"] { --bg-deep: #031222; --bg: #05182e; --surface: #081e37; --surface-2: #0a2540; --border-strong: #2a6b78; --text: #f6dcac; --brand: #faa968; --brand-ink: #0c0e10; --field-dim: #4c3b2f; --field-mid: #9c6d49; --selection: #134e5a; color-scheme: dark; --accent-mix: 100%; }
+            [data-theme="ristretto"] { --bg-deep: #211b1b; --bg: #2c2525; --surface: #342a28; --surface-2: #3d2f2a; --border-strong: #72696a; --text: #e6d9db; --brand: #f38d70; --brand-ink: #0c0e10; --field-dim: #5a3830; --field-mid: #a05f4d; --selection: #403e41; color-scheme: dark; --accent-mix: 100%; }
+            [data-theme="rose-pine"] { --bg-deep: #ede7e1; --bg: #faf4ed; --surface: #fffaf3; --surface-2: #ede7e1; --border-strong: #cecacd; --text: #575279; --brand: #56949f; --brand-ink: #fff; --field-dim: #b7c6c5; --field-mid: #8bafb4; --selection: #dfdad9; color-scheme: light; --accent-mix: 50%; }
+            [data-theme="solitude"] { --bg-deep: #0c0e10; --bg: #101315; --surface: #101315; --surface-2: #101315; --border-strong: #4b4e55; --text: #cacccc; --brand: #798186; --brand-ink: #0c0e10; --field-dim: #2a2e30; --field-mid: #4e5457; --selection: #343d41; color-scheme: dark; --accent-mix: 100%; }
+            [data-theme="vantablack"] { --bg-deep: #090909; --bg: #000; --surface: #0d0d0d; --surface-2: #1a1a1a; --border-strong: #7a7a7a; --text: #fff; --brand: #8d8d8d; --brand-ink: #0c0e10; --field-dim: #2f2f2f; --field-mid: #5a5a5a; --selection: #1a1a1a; color-scheme: dark; --accent-mix: 100%; }
+            [data-theme="white"] { --bg-deep: #f5f5f5; --bg: #fff; --surface: #fff; --surface-2: #f5f5f5; --border-strong: silver; --text: #000; --brand: #6e6e6e; --brand-ink: #fff; --field-dim: #c3c3c3; --field-mid: #9c9c9c; --selection: silver; color-scheme: light; --accent-mix: 50%; }
+            :root,
+            [data-theme] {
+                --soft: color-mix(in oklab, var(--text) 88%, var(--bg));
+                --line: color-mix(in oklab, var(--border-strong) 65%, var(--bg));
+                --accent: color-mix(in oklab, var(--brand) var(--accent-mix), var(--text));
+                --tint: color-mix(in oklab, var(--brand) 13%, var(--bg));
+                --ease: cubic-bezier(0.16, 1, 0.3, 1);
+            }
+
+            * {
+                box-sizing: border-box;
+            }
+            html {
+                background: var(--bg-deep);
+                color: var(--text);
+                font: 400 15px/1.55 "JetBrains Mono", ui-monospace, "SF Mono", Menlo, "DejaVu Sans Mono", monospace;
+                /* Flags and URLs must read exactly as they will be pasted */
+                font-variant-ligatures: none;
+                -webkit-text-size-adjust: 100%;
+                scrollbar-color: var(--border-strong) var(--bg-deep);
+                scrollbar-gutter: stable;
+            }
             body {
-                font-family: "Inter", sans-serif;
-                background-color: #f7f9fb;
+                margin: 0;
+                min-height: 100dvh;
             }
-            .code-box {
-                background-color: #1f2937;
-                color: #f3f4f6;
-                padding: 1rem;
-                border-radius: 0.5rem;
-                overflow-x: auto;
+            ::selection {
+                background: var(--selection);
+                color: var(--text);
+            }
+            h1,
+            h2,
+            p {
+                margin: 0;
+            }
+            h2,
+            legend,
+            .label {
+                font-size: 15px;
+                font-weight: 700;
+            }
+            button,
+            input,
+            textarea {
+                font: inherit;
+                font-variant-ligatures: none;
+                color: inherit;
+                border-radius: 0;
+            }
+            button {
+                cursor: pointer;
+                touch-action: manipulation;
+            }
+            :focus-visible {
+                outline: 2px solid var(--accent);
+                outline-offset: 2px;
+            }
+            svg {
+                display: block;
+                flex: none;
+            }
+            [hidden] {
+                display: none !important;
+            }
+            fieldset {
+                border: 0;
+                margin: 0;
+                padding: 0;
+                min-width: 0;
+            }
+            legend {
+                padding: 0;
+            }
+            .sr {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                overflow: hidden;
+                clip-path: inset(50%);
+                white-space: nowrap;
+            }
+            .row {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+            }
+            .between {
+                justify-content: space-between;
+            }
+            .note {
+                color: var(--soft);
+                font-size: 13px;
+            }
+
+            .btn {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 10px;
+                flex: none;
+                min-height: 44px;
+                padding: 0 18px;
+                border: 1px solid var(--line);
+                background: var(--surface-2);
+                transition: background-color 0.15s, filter 0.15s;
+            }
+            .btn:hover {
+                background: var(--selection);
+            }
+            .btn.primary {
+                background: var(--accent);
+                border-color: var(--accent);
+                color: var(--brand-ink);
+                font-weight: 700;
+            }
+            .btn.primary:hover {
+                filter: brightness(1.1);
+            }
+            .btn.ghost {
+                background: none;
+                border-color: transparent;
+                color: var(--soft);
+                padding: 0 12px;
+            }
+            .btn.ghost:hover {
+                background: var(--surface-2);
+                color: var(--text);
+            }
+            .btn.small {
+                min-height: 32px;
+                padding: 0 10px;
+                font-size: 13px;
+            }
+            /* Both labels share one cell, so the button keeps its width when the label changes */
+            .swap {
+                display: grid;
+            }
+            .swap > * {
+                grid-area: 1 / 1;
+                transition: opacity 0.15s;
+            }
+            .swap > :last-child,
+            .swapped .swap > :first-child {
+                opacity: 0;
+            }
+            .swapped .swap > :last-child {
+                opacity: 1;
+            }
+
+            textarea,
+            input[type="text"] {
+                display: block;
+                width: 100%;
+                background: var(--bg);
+                border: 1px solid var(--line);
+                padding: 12px 14px;
+                caret-color: var(--accent);
+            }
+            textarea {
+                resize: none;
+                overflow-wrap: anywhere;
+            }
+            ::placeholder {
+                color: var(--soft);
+                opacity: 1;
+            }
+            textarea:focus,
+            input[type="text"]:focus {
+                outline: 2px solid var(--accent);
+                outline-offset: -1px;
+            }
+            textarea[aria-invalid="true"] {
+                border-color: var(--accent);
+            }
+
+            /* Page */
+            .field {
+                position: fixed;
+                inset: 0;
+                width: 100%;
+                height: 100%;
+                z-index: -1;
+                pointer-events: none;
+                opacity: 0.6;
+            }
+            .page {
+                max-width: 868px;
+                margin: auto;
+                padding: 10px 24px 64px;
+            }
+            .theme-btn {
+                margin-left: auto;
+                display: flex;
+                width: max-content;
+                view-transition-name: theme-btn;
+            }
+            .mark {
+                display: block;
+                width: min(100%, 620px);
+                height: auto;
+                margin: 28px auto 24px;
+                fill: var(--accent);
+                view-transition-name: mark;
+            }
+            .lede {
+                text-align: center;
+                color: var(--soft);
+                margin-bottom: 32px;
+                text-wrap: balance;
+            }
+            .panel {
+                background: var(--bg);
+                border: 1px solid var(--line);
+                padding: 20px;
+                min-width: 0;
+            }
+            [data-view="start"] .work,
+            [data-view="done"] .start {
+                display: none;
+            }
+            .start label {
+                display: block;
+                margin-bottom: 12px;
+            }
+            .start textarea {
+                font-size: 14px;
+            }
+            .start .btn {
+                width: 100%;
+                margin: 12px 0 14px;
+            }
+            .start .note {
+                min-height: 3.1em;
+            }
+            .error {
+                color: var(--text);
+                font-weight: 700;
+            }
+
+            /* Result */
+            [data-view="done"] .mark {
+                width: min(64%, 340px);
+                margin: 0 auto 24px;
+            }
+            .work {
+                display: grid;
+                gap: 16px;
+            }
+            .summary {
+                display: flex;
+                align-items: center;
+                gap: 4px;
+                padding: 6px 6px 6px 20px;
+            }
+            .summary p {
+                flex: 1 1 0;
+                min-width: 0;
+                display: flex;
+                flex-wrap: wrap;
+                column-gap: 16px;
+            }
+            .summary span {
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+            .summary .note {
+                align-self: center;
+                font-variant-numeric: tabular-nums;
+            }
+            .out {
+                border-color: var(--accent);
+            }
+            .cmd {
+                margin: 12px 0 0;
+                font: inherit;
+                font-size: 14px;
+                line-height: 1.75;
                 white-space: pre-wrap;
-                word-break: break-all;
-                min-height: 4rem;
-                max-height: 20rem;
+                overflow-wrap: anywhere;
+                user-select: all;
+                -webkit-user-select: all;
             }
-            .code-input {
-                background-color: #e5e7eb;
-                color: #1f2937;
-                border: 1px solid #d1d5db;
+            /* Never break a flag at its own hyphens */
+            .cmd b {
+                color: var(--accent);
+                white-space: nowrap;
+            }
+            .warning {
+                border: 1px solid var(--accent);
+                background: var(--tint);
+                padding: 12px 14px;
+                margin-top: 14px;
+                font-size: 14px;
+            }
+            .settings {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+                gap: 28px;
+            }
+            .group-head {
+                min-height: 32px;
+                margin-bottom: 6px;
+            }
+            .q {
+                display: grid;
+                grid-template-columns: auto minmax(0, 1fr) auto;
+                align-items: center;
+                gap: 12px;
+                min-height: 44px;
+                padding: 0 12px;
+                border: 1px solid transparent;
+                cursor: pointer;
+                transition: background-color 0.15s, border-color 0.15s;
+            }
+            .q span:last-child {
+                color: var(--soft);
+                font-size: 13px;
+                font-variant-numeric: tabular-nums;
+                white-space: nowrap;
+            }
+            label.q:hover {
+                background: var(--surface-2);
+            }
+            .q:has(:checked) {
+                background: var(--tint);
+                border-color: var(--accent);
+            }
+            .q:has(:checked) span:last-child {
+                color: var(--text);
+            }
+            .skeleton {
+                cursor: default;
+            }
+            .skeleton i {
+                height: 10px;
+                background: var(--surface-2);
+                animation: pulse 1.2s ease-in-out infinite alternate;
+            }
+            .skeleton i:first-child {
+                width: 18px;
+                height: 18px;
+                border-radius: 50%;
+            }
+            .skeleton i:nth-child(2) {
+                width: 60%;
+            }
+            @keyframes pulse {
+                from {
+                    opacity: 1;
+                }
+                to {
+                    opacity: 0.45;
+                }
+            }
+            .check input,
+            .q input {
+                appearance: none;
+                display: grid;
+                place-items: center;
+                flex: none;
+                width: 18px;
+                height: 18px;
+                margin: 0;
+                border: 1px solid var(--soft);
+                background: var(--bg);
+                cursor: pointer;
+            }
+            .check input {
+                margin-top: 3px;
+            }
+            .q input {
+                border-radius: 50%;
+            }
+            .check input:checked,
+            .q input:checked {
+                background: var(--accent);
+                border-color: var(--accent);
+            }
+            .check input:checked::after {
+                content: "";
+                width: 9px;
+                height: 5px;
+                border: solid var(--brand-ink);
+                border-width: 0 0 2px 2px;
+                transform: translateY(-1px) rotate(-45deg);
+            }
+            .q input:checked::after {
+                content: "";
+                width: 8px;
+                height: 8px;
+                border-radius: 50%;
+                background: var(--brand-ink);
+            }
+            .check {
+                display: flex;
+                align-items: flex-start;
+                gap: 12px;
+                padding: 7px 0;
+                cursor: pointer;
+            }
+            .check small {
+                display: block;
+                font-size: 13px;
+                line-height: 1.45;
+                color: var(--soft);
+            }
+            #quality-note {
+                margin-top: 8px;
+            }
+            .fallback {
+                display: flex;
+                align-items: flex-start;
+                gap: 8px;
+                margin-top: 8px;
+            }
+            .fallback .cmd {
+                flex: 1;
+                min-width: 0;
+                margin: 0;
+                padding: 8px 10px;
+                max-height: 7.5em;
+                overflow: auto;
+                font-size: 13px;
+                line-height: 1.55;
+                background: var(--surface-2);
+            }
+            .name {
+                margin-bottom: 22px;
+            }
+            /* Lines the label up with the Options heading beside it */
+            .name label {
+                min-height: 32px;
+                line-height: 32px;
+            }
+            .name label {
+                display: block;
+                margin-bottom: 6px;
+            }
+            #name-hint {
+                margin-top: 8px;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+            .name input {
+                transition: background-color 0.2s, border-color 0.2s, box-shadow 0.2s;
+            }
+            /* Unnamed, and would be saved as something like "master.mp4" */
+            .name.missing input {
+                border-color: var(--accent);
+                background: var(--tint);
+                /* Thickens the border without moving anything; some themes have a very faint tint */
+                box-shadow: inset 0 0 0 1px var(--accent);
+            }
+            .name.missing ::placeholder {
+                color: var(--text);
+            }
+            .name.missing #name-hint {
+                color: var(--text);
+                font-weight: 700;
+            }
+            .chips {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+                margin-top: 8px;
+            }
+            #use-title {
+                flex: 0 1 auto;
+                min-width: 0;
+                max-width: 100%;
+            }
+            #use-title span {
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            @media (min-width: 1200px) {
+                [data-view="done"] .page {
+                    max-width: 1320px;
+                    padding: 16px 40px 64px;
+                    position: relative;
+                }
+                [data-view="done"] .theme-btn {
+                    position: absolute;
+                    top: 14px;
+                    right: 28px;
+                }
+                [data-view="done"] .mark {
+                    width: 340px;
+                    margin: 12px 0 28px;
+                }
+                .work {
+                    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+                    grid-template-rows: auto 1fr;
+                    gap: 20px;
+                }
+                .out {
+                    align-self: start;
+                    padding: 28px;
+                }
+                .out .cmd {
+                    font-size: 16px;
+                    line-height: 1.85;
+                }
+                .settings {
+                    grid-column: 2;
+                    grid-row: 1 / 3;
+                    align-self: start;
+                    grid-template-columns: minmax(0, 1fr);
+                    padding: 24px;
+                }
+            }
+
+            @media (max-width: 699px) {
+                .page {
+                    padding: 4px 12px 40px;
+                }
+                .theme-btn span {
+                    display: none;
+                }
+                .theme-btn {
+                    width: 44px;
+                }
+                .mark {
+                    margin-top: 12px;
+                }
+                [data-view="done"] .page {
+                    position: relative;
+                    padding-bottom: calc(110px + env(safe-area-inset-bottom));
+                }
+                [data-view="done"] .theme-btn {
+                    position: absolute;
+                    top: 4px;
+                    right: 8px;
+                }
+                [data-view="done"] .mark {
+                    width: 200px;
+                    margin: 7px 0 16px;
+                }
+                .panel {
+                    padding: 16px;
+                }
+                .summary {
+                    padding: 8px 4px 8px 16px;
+                }
+                .summary .btn {
+                    padding: 0 10px;
+                }
+                .summary .note {
+                    white-space: normal;
+                }
+                .work {
+                    gap: 12px;
+                }
+                .settings {
+                    grid-template-columns: minmax(0, 1fr);
+                    gap: 24px;
+                }
+                .q,
+                .check {
+                    min-height: 48px;
+                }
+                /* Below 16px, iOS zooms the page when a field gets focus */
+                .start textarea,
+                input[type="text"] {
+                    font-size: 16px;
+                }
+                .btn.small {
+                    min-height: 40px;
+                }
+                .out .cmd {
+                    max-height: 8.75em;
+                    overflow: auto;
+                }
+                .copy-bar {
+                    position: fixed;
+                    z-index: 5;
+                    inset: auto 0 0;
+                    padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+                    background: var(--bg-deep);
+                    border-top: 1px solid var(--line);
+                    view-transition-name: copy-bar;
+                }
+                .copy-bar .btn {
+                    width: 100%;
+                    min-height: 52px;
+                }
+            }
+
+            /* Theme picker */
+            #picker {
+                width: 100vw;
+                max-width: none;
+                height: 100dvh;
+                max-height: none;
+                margin: 0;
+                padding: 0;
+                border: 0;
+                background: none;
+                color: #fff;
+                overflow: hidden;
+                outline: 0;
+                touch-action: none;
+            }
+            #picker[open] {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                animation: appear 0.18s ease-out;
+            }
+            #picker::backdrop {
+                background: rgb(0 0 0 / 0.66);
+                animation: appear 0.18s ease-out;
+            }
+            @keyframes appear {
+                from {
+                    opacity: 0;
+                }
+            }
+            .stage {
+                display: grid;
+                place-items: center;
+                width: 100%;
+            }
+            .card {
+                grid-area: 1 / 1;
+                width: min(72vw, 46rem);
+                aspect-ratio: 16 / 9;
+                padding: 0;
+                border: 0;
+                background: #71717a;
+                clip-path: polygon(2.5% 0, 100% 0, 97.5% 100%, 0 100%);
+                filter: brightness(0.5);
+                transition: transform 0.32s var(--ease), filter 0.32s, opacity 0.2s;
+            }
+            .card.on {
+                filter: none;
+                background: var(--brand);
+            }
+            .card.far {
+                opacity: 0;
+                pointer-events: none;
+            }
+            .mini {
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+                gap: 6%;
+                height: 100%;
+                padding: 0 9%;
+                text-align: left;
+                background: var(--bg-deep);
+                color: var(--text);
+                clip-path: polygon(calc(2.5% + 3px) 3px, calc(100% - 3px) 3px, calc(97.5% - 3px) calc(100% - 3px), 3px calc(100% - 3px));
+            }
+            .mini svg {
+                width: 62%;
+                height: auto;
+                fill: var(--accent);
+            }
+            .mini code {
+                font: inherit;
+                font-size: clamp(11px, 1.5vw, 15px);
+                padding: 3% 4%;
+                border: 1px solid var(--line);
+                background: var(--bg);
+                color: var(--accent);
+                overflow: hidden;
+                white-space: nowrap;
+            }
+            .swatches {
+                display: flex;
+                gap: 6px;
+            }
+            .swatches i {
+                width: 9%;
+                aspect-ratio: 1;
+            }
+            #picker-name {
+                margin-top: 18px;
+                font-size: 24px;
+                font-weight: 700;
+            }
+            .arrow {
+                position: absolute;
+                top: 50%;
+                z-index: 20;
+                width: 44px;
+                margin-top: -22px;
+                padding: 0;
+                color: var(--text);
+                background: var(--bg);
+            }
+            .arrow[data-move="-1"] {
+                left: 16px;
+            }
+            .arrow[data-move="1"] {
+                right: 16px;
+            }
+            @media (max-width: 699px) {
+                .card {
+                    aspect-ratio: 4 / 5;
+                }
+                .mini svg {
+                    width: 88%;
+                }
+                .arrow {
+                    top: auto;
+                    bottom: calc(24px + env(safe-area-inset-bottom));
+                }
+            }
+
+            /* The logo glides to its new size. The old content leaves before the new content
+               arrives, so two layers of text are never readable at once. */
+            .start {
+                view-transition-name: start;
+            }
+            .work {
+                view-transition-name: work;
+            }
+            ::view-transition-old(*):only-child {
+                animation: 0.09s ease-out both leave;
+            }
+            ::view-transition-new(*):only-child {
+                animation: 0.26s var(--ease) 0.09s both arrive;
+            }
+            @keyframes leave {
+                to {
+                    opacity: 0;
+                }
+            }
+            @keyframes arrive {
+                from {
+                    opacity: 0;
+                    transform: translateY(10px);
+                }
+            }
+            ::view-transition-old(root),
+            ::view-transition-new(root) {
+                animation-duration: 0.2s;
+            }
+            ::view-transition-group(mark),
+            ::view-transition-group(theme-btn) {
+                animation-duration: 0.36s;
+                animation-timing-function: var(--ease);
+            }
+            @media (prefers-reduced-motion: reduce) {
+                *,
+                ::before,
+                ::after,
+                ::backdrop {
+                    animation: none !important;
+                    transition: none !important;
+                }
             }
         </style>
     </head>
-    <body class="p-4 sm:p-8">
-        <div class="max-w-4xl mx-auto">
-            <header class="text-center mb-10">
-                <h1 class="text-4xl font-extrabold text-gray-800 mb-2">
-                    cURL to yt-dlp Converter
-                </h1>
-                <p class="text-gray-500">
-                    Paste your network tab cURL command below to generate a
-                    runnable yt-dlp command with necessary headers included by
-                    default.
-                </p>
-            </header>
+    <body>
+        <svg class="field" id="field" viewBox="0 0 1936 1012" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+        <div class="page">
+            <button type="button" class="btn ghost theme-btn" id="theme-btn" aria-label="Change theme" title="Change theme (T)">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.7 0 2-1 1.5-2.2-.6-1.500.4-2.8 2-2.8H18a3 3 0 0 0 3-3c0-5.5-4-10-9-10z" /><path d="M7.5 11.5h.01M11 7.5h.01M15.5 8.5h.01" stroke-width="3" stroke-linecap="round" /></svg>
+                <span id="theme-name"></span>
+            </button>
+            <h1>
+                <svg class="mark" id="mark" viewBox="0 0 65 8.75" role="img" aria-label="curl2yt-dlp"><path d="M1 2.5h4v0.42h-4zM1 3.12h4v0.42h-4zM0 3.75h1v0.42h-1zM0 4.38h1v0.42h-1zM0 5h1v0.42h-1zM0 5.62h1v0.42h-1zM0 6.25h1v0.42h-1zM0 6.88h1v0.42h-1zM1 7.5h4v0.42h-4zM1 8.12h4v0.42h-4zM6 2.5h1v0.4h-1zM6 3.12h1v0.4h-1zM10 2.5h1v0.4h-1zM10 3.12h1v0.4h-1zM6 3.75h1v0.4h-1zM6 4.38h1v0.4h-1zM10 3.75h1v0.4h-1zM10 4.38h1v0.4h-1zM6 5h1v0.4h-1zM6 5.62h1v0.4h-1zM10 5h1v0.4h-1zM10 5.62h1v0.4h-1zM6 6.25h1v0.4h-1zM6 6.88h1v0.4h-1zM10 6.25h1v0.4h-1zM10 6.88h1v0.4h-1zM7 7.5h4v0.4h-4zM7 8.12h4v0.4h-4zM12 2.5h1v0.37h-1zM12 3.12h1v0.37h-1zM14 2.5h3v0.37h-3zM14 3.12h3v0.37h-3zM12 3.75h2v0.37h-2zM12 4.38h2v0.37h-2zM12 5h1v0.37h-1zM12 5.62h1v0.37h-1zM12 6.25h1v0.37h-1zM12 6.88h1v0.37h-1zM12 7.5h1v0.37h-1zM12 8.12h1v0.37h-1zM19 0h2v0.35h-2zM19 0.62h2v0.35h-2zM20 1.25h1v0.35h-1zM20 1.88h1v0.35h-1zM20 2.5h1v0.35h-1zM20 3.12h1v0.35h-1zM20 3.75h1v0.35h-1zM20 4.38h1v0.35h-1zM20 5h1v0.35h-1zM20 5.62h1v0.35h-1zM20 6.25h1v0.35h-1zM20 6.88h1v0.35h-1zM19 7.5h3v0.35h-3zM19 8.12h3v0.35h-3zM25 0h3v0.32h-3zM25 0.62h3v0.32h-3zM24 1.25h1v0.32h-1zM24 1.88h1v0.32h-1zM28 1.25h1v0.32h-1zM28 1.88h1v0.32h-1zM28 2.5h1v0.32h-1zM28 3.12h1v0.32h-1zM26 3.75h2v0.32h-2zM26 4.38h2v0.32h-2zM25 5h1v0.32h-1zM25 5.62h1v0.32h-1zM24 6.25h1v0.32h-1zM24 6.88h1v0.32h-1zM24 7.5h5v0.32h-5zM24 8.12h5v0.32h-5zM30 2.5h1v0.3h-1zM30 3.12h1v0.3h-1zM34 2.5h1v0.3h-1zM34 3.12h1v0.3h-1zM30 3.75h1v0.3h-1zM30 4.38h1v0.3h-1zM34 3.75h1v0.3h-1zM34 4.38h1v0.3h-1zM31 5h4v0.3h-4zM31 5.62h4v0.3h-4zM34 6.25h1v0.3h-1zM34 6.88h1v0.3h-1zM31 7.5h3v0.3h-3zM31 8.12h3v0.3h-3zM38 0h1v0.28h-1zM38 0.62h1v0.28h-1zM38 1.25h1v0.28h-1zM38 1.88h1v0.28h-1zM37 2.5h4v0.28h-4zM37 3.12h4v0.28h-4zM38 3.75h1v0.28h-1zM38 4.38h1v0.28h-1zM38 5h1v0.28h-1zM38 5.62h1v0.28h-1zM38 6.25h1v0.28h-1zM38 6.88h1v0.28h-1zM39 7.5h2v0.28h-2zM39 8.12h2v0.28h-2zM43 3.75h3v0.25h-3zM43 4.38h3v0.25h-3zM52 0h1v0.23h-1zM52 0.62h1v0.23h-1zM52 1.25h1v0.23h-1zM52 1.88h1v0.23h-1zM49 2.5h4v0.23h-4zM49 3.12h4v0.23h-4zM48 3.75h1v0.23h-1zM48 4.38h1v0.23h-1zM52 3.75h1v0.23h-1zM52 4.38h1v0.23h-1zM48 5h1v0.23h-1zM48 5.62h1v0.23h-1zM52 5h1v0.23h-1zM52 5.62h1v0.23h-1zM48 6.25h1v0.23h-1zM48 6.88h1v0.23h-1zM52 6.25h1v0.23h-1zM52 6.88h1v0.23h-1zM49 7.5h4v0.23h-4zM49 8.12h4v0.23h-4zM55 0h2v0.2h-2zM55 0.62h2v0.2h-2zM56 1.25h1v0.2h-1zM56 1.88h1v0.2h-1zM56 2.5h1v0.2h-1zM56 3.12h1v0.2h-1zM56 3.75h1v0.2h-1zM56 4.38h1v0.2h-1zM56 5h1v0.2h-1zM56 5.62h1v0.2h-1zM56 6.25h1v0.2h-1zM56 6.88h1v0.2h-1zM55 7.5h3v0.2h-3zM55 8.12h3v0.2h-3zM60 2.5h4v0.18h-4zM60 3.12h4v0.18h-4zM60 3.75h1v0.18h-1zM60 4.38h1v0.18h-1zM64 3.75h1v0.18h-1zM64 4.38h1v0.18h-1zM60 5h4v0.18h-4zM60 5.62h4v0.18h-4zM60 6.25h1v0.18h-1zM60 6.88h1v0.18h-1zM60 7.5h1v0.18h-1zM60 8.12h1v0.18h-1z" /></svg>
+            </h1>
+            <main>
+                <section class="start">
+                    <p class="lede">Paste a cURL from your browser. Get a yt-dlp command that works.</p>
+                    <div class="panel">
+                        <label for="curl-input" class="label">cURL command</label>
+                        <textarea id="curl-input" rows="6" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Paste your full 'curl ...' command" aria-describedby="start-note"></textarea>
+                        <button type="button" class="btn primary" id="convert-btn"><span class="swap"><span>Paste from clipboard</span><span aria-hidden="true">Convert</span></span></button>
+                        <p class="note" id="start-note" role="status"></p>
+                    </div>
+                </section>
 
-            <div class="bg-white p-6 rounded-xl shadow-2xl mb-8">
-                <div class="flex justify-between items-center mb-3">
-                    <label
-                        for="curl-input"
-                        class="text-lg font-semibold text-gray-700"
-                    >
-                        Paste cURL Command Here
-                    </label>
-                    <button
-                        type="button"
-                        onclick="clearAll()"
-                        class="text-xs text-gray-400 hover:text-red-600 transition flex items-center gap-1.5 font-medium px-2 py-1 rounded hover:bg-red-50"
-                        title="Clear all inputs and reset (Esc)"
-                    >
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                        </svg>
-                        Clear All
-                    </button>
+                <div class="work">
+                    <section class="panel summary" aria-label="Pasted cURL">
+                        <p><span id="summary-link"></span><span class="note" id="summary-headers"></span></p>
+                        <button type="button" class="btn ghost" id="edit-btn">Edit</button>
+                        <button type="button" class="btn ghost" id="clear-btn" title="Clear everything (Esc)">Clear</button>
+                    </section>
+
+                    <section class="panel out" id="out">
+                        <div class="row between">
+                            <h2>yt-dlp command</h2>
+                            <div class="copy-bar">
+                                <button type="button" class="btn primary" id="copy-btn" data-copy="command">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 9h11v11H9zM5 15H4V4h11v1" /></svg>
+                                    <span class="swap"><span>Copy command</span><span aria-hidden="true">Copied</span></span>
+                                </button>
+                            </div>
+                        </div>
+                        <p class="warning" id="segment-warning" hidden>This link looks like one small piece of the video (<b>.ts</b> or <b>.m4s</b>), so you would only get a few seconds. Copy the <b>master</b> or <b>.m3u8</b> request instead.</p>
+                        <pre class="cmd" id="command" tabindex="0" aria-label="yt-dlp command"></pre>
+                    </section>
+
+                    <section class="panel settings">
+                        <div>
+                            <div class="name">
+                                <label for="name-input" class="label">Filename</label>
+                                <input type="text" id="name-input" placeholder="Name your video" autocomplete="off" spellcheck="false" aria-describedby="name-hint" />
+                                <p class="note" id="name-hint"></p>
+                                <div class="chips">
+                                    <button type="button" class="btn small" id="add-date" title="Add today's date">+ Date</button>
+                                    <button type="button" class="btn small" id="add-resolution" title="yt-dlp fills in the resolution">+ Resolution</button>
+                                    <button type="button" class="btn small" id="use-title" hidden><span></span></button>
+                                </div>
+                            </div>
+                            <fieldset id="quality">
+                                <legend class="sr">Quality</legend>
+                                <div class="row between group-head">
+                                    <h2 aria-hidden="true">Quality</h2>
+                                    <span class="note" id="quality-length"></span>
+                                    <button type="button" class="btn ghost small" id="recheck-btn" hidden>Check again</button>
+                                </div>
+                                <div id="quality-list"></div>
+                                <p class="note" id="quality-note" role="status" hidden></p>
+                                <div class="fallback" id="fallback" hidden>
+                                    <pre class="cmd" id="list-command" tabindex="0" aria-label="Command that lists qualities"></pre>
+                                    <button type="button" class="btn small" data-copy="list-command" aria-label="Copy the command that lists qualities"><span class="swap"><span>Copy</span><span aria-hidden="true">Copied</span></span></button>
+                                </div>
+                            </fieldset>
+                        </div>
+                        <fieldset>
+                            <legend class="sr">Options</legend>
+                            <div class="row group-head"><h2 aria-hidden="true">Options</h2></div>
+                            <label class="check">
+                                <input type="checkbox" id="fast-download" checked aria-labelledby="fast-download-name" aria-describedby="fast-download-help" />
+                                <span><span id="fast-download-name">Fast download</span><small id="fast-download-help">Downloads 8 pieces at once.</small></span>
+                            </label>
+                            <label class="check">
+                                <input type="checkbox" id="remux-mp4" checked aria-labelledby="remux-mp4-name" aria-describedby="remux-mp4-help" />
+                                <span><span id="remux-mp4-name">Save as MP4</span><small id="remux-mp4-help">Changes the file type, not the quality.</small></span>
+                            </label>
+                            <label class="check">
+                                <input type="checkbox" id="clean-headers" checked aria-labelledby="clean-headers-name" aria-describedby="clean-headers-help" />
+                                <span><span id="clean-headers-name">Strip bloat headers</span><small id="clean-headers-help">Leaves out browser headers that yt-dlp doesn't need.</small></span>
+                            </label>
+                            <label class="check">
+                                <input type="checkbox" id="include-cookies" aria-labelledby="include-cookies-name" aria-describedby="include-cookies-help" />
+                                <span><span id="include-cookies-name">Include cookies</span><small id="include-cookies-help">For videos that need a login. <span id="cookie-state"></span></small></span>
+                            </label>
+                            <label class="check">
+                                <input type="checkbox" id="impersonate-chrome" aria-labelledby="impersonate-chrome-name" aria-describedby="impersonate-chrome-help" />
+                                <span><span id="impersonate-chrome-name">Impersonate Chrome</span><small id="impersonate-chrome-help">Try this on 403 errors. Needs curl_cffi.</small></span>
+                            </label>
+                        </fieldset>
+                    </section>
                 </div>
-                <textarea
-                    id="curl-input"
-                    rows="10"
-                    placeholder="Paste your full 'curl ...' command"
-                    class="code-input w-full p-4 rounded-lg focus:ring-blue-500 focus:border-blue-500 transition duration-150 ease-in-out resize-none text-sm"
-                ></textarea>
-
-                <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div class="flex items-center">
-                        <input
-                            id="fast-download"
-                            type="checkbox"
-                            checked
-                            class="h-4 w-4 shrink-0 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                        />
-                        <label
-                            for="fast-download"
-                            class="ml-2 block text-sm font-medium text-gray-700"
-                        >
-                            Fast download (<code class="text-xs bg-gray-100 text-gray-800 px-1 py-0.5 rounded font-mono">-N 8</code>)
-                        </label>
-                    </div>
-
-                    <div class="flex items-center">
-                        <input
-                            id="clean-headers"
-                            type="checkbox"
-                            checked
-                            class="h-4 w-4 shrink-0 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                        />
-                        <label
-                            for="clean-headers"
-                            class="ml-2 block text-sm font-medium text-gray-700"
-                        >
-                            Strip bloat headers (<code class="text-xs bg-gray-100 text-gray-800 px-1 py-0.5 rounded font-mono">sec-*</code>, <code class="text-xs bg-gray-100 text-gray-800 px-1 py-0.5 rounded font-mono">priority</code>)
-                        </label>
-                    </div>
-
-                    <div class="flex items-center">
-                        <input
-                            id="remux-mp4"
-                            type="checkbox"
-                            checked
-                            class="h-4 w-4 shrink-0 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                        />
-                        <label
-                            for="remux-mp4"
-                            class="ml-2 block text-sm font-medium text-gray-700"
-                        >
-                            Remux to MP4 (<code class="text-xs bg-gray-100 text-gray-800 px-1 py-0.5 rounded font-mono">--remux-video mp4</code>)
-                        </label>
-                    </div>
-
-                    <div class="flex items-center">
-                        <input
-                            id="include-cookies"
-                            type="checkbox"
-                            class="h-4 w-4 shrink-0 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                        />
-                        <label
-                            for="include-cookies"
-                            class="ml-2 block text-sm font-medium text-gray-700"
-                        >
-                            Include Cookies (<code class="text-xs bg-gray-100 text-gray-800 px-1 py-0.5 rounded font-mono">cookie:...</code>)
-                        </label>
-                    </div>
-
-                    <div class="flex items-center">
-                        <input
-                            id="impersonate-chrome"
-                            type="checkbox"
-                            class="h-4 w-4 shrink-0 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                        />
-                        <label
-                            for="impersonate-chrome"
-                            title="Try this on 403 errors. Replaces --user-agent and requires curl_cffi."
-                            class="ml-2 block text-sm font-medium text-gray-700"
-                        >
-                            Impersonate Chrome (<code class="text-xs bg-gray-100 text-gray-800 px-1 py-0.5 rounded font-mono">--impersonate chrome</code>, needs <code class="text-xs bg-gray-100 text-gray-800 px-1 py-0.5 rounded font-mono">curl_cffi</code>)
-                        </label>
-                    </div>
-                </div>
-
-                <div class="mt-5 pt-4 border-t border-gray-200">
-                    <label
-                        for="quality-select"
-                        class="block text-sm font-semibold text-gray-700 mb-1"
-                    >
-                        Quality
-                    </label>
-                    <div class="flex flex-col sm:flex-row gap-2">
-                        <select
-                            id="quality-select"
-                            class="code-input w-full p-2.5 rounded-lg focus:ring-blue-500 focus:border-blue-500 text-sm"
-                        ></select>
-                        <button
-                            id="check-quality-btn"
-                            type="button"
-                            onclick="checkQualities()"
-                            disabled
-                            title="Reads the playlist from the video server to list its qualities, length and estimated size"
-                            class="shrink-0 text-sm bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded-lg shadow-md transition duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                            Check available qualities
-                        </button>
-                    </div>
-                    <p id="quality-status" role="status" class="hidden mt-2 text-xs text-gray-600"></p>
-                    <div id="quality-fallback" class="hidden mt-2 flex items-start gap-2">
-                        <code id="list-formats-command" class="block flex-1 min-w-0 break-all text-xs bg-gray-100 text-gray-800 p-2 rounded font-mono select-all"></code>
-                        <button
-                            type="button"
-                            onclick="copyToClipboard('list-formats-command')"
-                            class="shrink-0 px-2 py-1 text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 rounded border border-gray-300 transition"
-                        >
-                            Copy
-                        </button>
-                    </div>
-                </div>
-
-                <div class="mt-5 pt-4 border-t border-gray-200">
-                    <div class="flex justify-between items-center mb-1">
-                        <label
-                            for="custom-filename-input"
-                            class="block text-sm font-semibold text-gray-700"
-                        >
-                            Output Video Title / Filename (Recommended)
-                        </label>
-                        <span class="text-xs text-gray-400 font-mono">Auto-appends %(ext)s</span>
-                    </div>
-                    <input
-                        id="custom-filename-input"
-                        type="text"
-                        placeholder="e.g., MyVideo (Prevents saving as master.mp4 or index.mp4)"
-                        class="code-input w-full p-2.5 rounded-lg focus:ring-blue-500 focus:border-blue-500 transition duration-150 ease-in-out text-sm"
-                    />
-
-                    <div
-                        id="generic-title-warning"
-                        class="hidden mt-2 p-2.5 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-900 text-xs flex items-center gap-2"
-                    >
-                        <svg class="w-4 h-4 text-amber-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
-                        <span>Generic stream name detected (<span id="generic-stream-filename" class="font-mono font-medium">master.m3u8</span>). yt-dlp will save as <span id="generic-fallback-name" class="font-mono font-medium">master.mp4</span> unless you provide a title.</span>
-                    </div>
-
-                    <div id="title-suggestion-container" class="hidden mt-2.5 flex items-center flex-wrap gap-2 text-xs">
-                        <span class="text-gray-500 font-medium">Suggested Title:</span>
-                        <button
-                            type="button"
-                            id="apply-suggestion-btn"
-                            onclick="applySuggestedTitle()"
-                            class="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-md font-mono font-semibold transition flex items-center gap-1.5 shadow-sm"
-                            title="Click to apply to custom filename"
-                        >
-                            <span id="suggested-title-text"></span>
-                            <span class="text-blue-500 text-[10px] font-sans font-normal">(Click to use)</span>
-                        </button>
-                    </div>
-
-                    <div class="mt-2.5 flex items-center flex-wrap gap-2 text-xs text-gray-500">
-                        <span class="font-medium">Quick Tags:</span>
-                        <button
-                            type="button"
-                            onclick="appendTitleTag(getTodayDate())"
-                            class="px-2 py-0.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded border border-gray-300 transition"
-                        >
-                            + Today's Date
-                        </button>
-                        <button
-                            type="button"
-                            onclick="appendTitleTag('[%(resolution)s]')"
-                            class="px-2 py-0.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded border border-gray-300 transition font-mono"
-                        >
-                            + [%(resolution)s]
-                        </button>
-                        <button
-                            type="button"
-                            onclick="clearCustomTitle()"
-                            class="px-2 py-0.5 text-gray-400 hover:text-red-600 transition ml-auto"
-                        >
-                            Clear
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <div class="bg-gray-800 p-6 rounded-xl shadow-2xl">
-                <div
-                    id="segment-warning"
-                    class="hidden mb-4 p-4 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-200 text-sm flex items-start gap-3"
-                >
-                    <svg class="w-5 h-5 text-amber-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                    </svg>
-                    <div>
-                        <p class="font-semibold text-amber-300">Possible single segment chunk detected</p>
-                        <p class="text-xs text-amber-200/90 mt-1 leading-relaxed">
-                            The URL appears to point to an individual media fragment (<code class="bg-amber-900/50 px-1 py-0.5 rounded font-mono">.ts</code> or <code class="bg-amber-900/50 px-1 py-0.5 rounded font-mono">.m4s</code>). Downloading this will only yield a few seconds of video. For the complete video, look for a master playlist (<code class="bg-amber-900/50 px-1 py-0.5 rounded font-mono">.m3u8</code> or <code class="bg-amber-900/50 px-1 py-0.5 rounded font-mono">.mpd</code>) in DevTools Network tab.
-                        </p>
-                    </div>
-                </div>
-
-                <div class="flex justify-between items-center mb-3">
-                    <label class="text-lg font-semibold text-gray-100">
-                        Generated yt-dlp Command
-                    </label>
-                    <button
-                        id="copy-button"
-                        onclick="copyToClipboard('ytdlp-output')"
-                        disabled
-                        class="text-sm bg-gray-600 hover:bg-gray-700 text-white py-1.5 px-4 rounded-lg shadow-md transition duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                        Copy Command
-                    </button>
-                </div>
-                <div
-                    id="ytdlp-output"
-                    class="code-box font-mono text-sm select-all"
-                >The generated command will appear here after conversion.</div>
-            </div>
-
-            <div
-                id="message-box"
-                class="fixed bottom-4 right-4 bg-green-500 text-white p-3 rounded-lg shadow-lg hidden transition-opacity duration-300"
-            >
-                Copied to clipboard!
-            </div>
+            </main>
         </div>
+        <p class="sr" id="live" role="status"></p>
+
+        <dialog id="picker" aria-label="Theme picker">
+            <div class="stage" id="stage"></div>
+            <div id="picker-name" aria-live="polite"></div>
+            <button type="button" class="btn arrow" data-move="-1" aria-label="Previous theme"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
+            <button type="button" class="btn arrow" data-move="1" aria-label="Next theme"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button>
+        </dialog>
 
         <script>
-            const curlInput = document.getElementById("curl-input");
-            const ytdlpOutput = document.getElementById("ytdlp-output");
-            const copyButton = document.getElementById("copy-button");
-            const messageBox = document.getElementById("message-box");
-            const customFilenameInput = document.getElementById(
-                "custom-filename-input",
-            );
+            const $ = (id) => document.getElementById(id);
+            const root = document.documentElement;
+            const curlInput = $("curl-input");
+            const nameInput = $("name-input");
+            const qualityList = $("quality-list");
+            const touchFirst = matchMedia("(pointer: coarse)").matches;
+            const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
-            const includeCookies = document.getElementById("include-cookies");
-            const fastDownload = document.getElementById("fast-download");
-            const cleanHeaders = document.getElementById("clean-headers");
-            const remuxMp4 = document.getElementById("remux-mp4");
-            const impersonateChrome = document.getElementById("impersonate-chrome");
-            const segmentWarning = document.getElementById("segment-warning");
-
-            const qualitySelect = document.getElementById("quality-select");
-            const checkQualityBtn = document.getElementById("check-quality-btn");
-            const qualityStatus = document.getElementById("quality-status");
-            const qualityFallback = document.getElementById("quality-fallback");
-            const listFormatsCommand = document.getElementById("list-formats-command");
-
-            const genericTitleWarning = document.getElementById("generic-title-warning");
-            const genericStreamFilename = document.getElementById("generic-stream-filename");
-            const genericFallbackName = document.getElementById("generic-fallback-name");
-            const titleSuggestionContainer = document.getElementById("title-suggestion-container");
-            const suggestedTitleText = document.getElementById("suggested-title-text");
-
+            const START_NOTE = "In your browser's DevTools, open Network, right-click the master or .m3u8 request, then choose Copy as cURL.";
             // Values are yt-dlp "res" limits, which apply to the shorter side of the video.
+            const BEST = { value: "", label: "Best available" };
             const DEFAULT_QUALITIES = [
-                ["", "Best available"],
-                ["1080", "Up to 1080p"],
-                ["720", "Up to 720p"],
-                ["480", "Up to 480p"],
-                ["360", "Up to 360p"],
+                BEST,
+                { value: "1080", label: "Up to 1080p" },
+                { value: "720", label: "Up to 720p" },
+                { value: "480", label: "Up to 480p" },
+                { value: "360", label: "Up to 360p" },
             ];
-            let currentStreamUrl = null;
-            let qualityCheckId = 0;
 
-            function setQualityOptions(options) {
-                qualitySelect.replaceChildren(
-                    ...options.map(([value, label]) => new Option(label, value)),
+            let request = null; // The parsed cURL command
+            let quality = "";
+            let commandText = "";
+            let listCommandText = "";
+            let qualityCheckId = 0;
+            let inTransition = false;
+
+            /* ---------- Motion ---------- */
+
+            // Cross-fades between two states of the page
+            function transition(update) {
+                if (!document.startViewTransition || reducedMotion.matches) return update();
+                inTransition = true;
+                const view = document.startViewTransition(update);
+                view.updateCallbackDone.finally(() => (inTransition = false));
+                view.ready.catch(() => {}); // Skipped, for example in a background tab
+            }
+
+            // Animates an element's height when its content changes, so what follows glides instead of jumping
+            function resize(element, update) {
+                const from = element.offsetHeight;
+                element.getAnimations().forEach((animation) => animation.cancel());
+                update();
+                const to = element.offsetHeight;
+                if (!from || !to || from === to || inTransition || reducedMotion.matches) return;
+                element.animate(
+                    [
+                        { height: `${from}px`, overflow: "hidden" },
+                        { height: `${to}px`, overflow: "hidden" },
+                    ],
+                    { duration: 300, easing: "cubic-bezier(0.4, 0, 0.2, 1)" },
                 );
             }
 
-            function setQualityStatus(text, showFallback = false) {
-                qualityStatus.textContent = text;
-                qualityStatus.classList.toggle("hidden", !text);
-                qualityFallback.classList.toggle("hidden", !showFallback);
-            }
-
-            function setStreamUrl(url) {
-                if (url === currentStreamUrl) return;
-                currentStreamUrl = url;
-                qualityCheckId++; // Ignore any check still running for the previous URL
-
-                // Detected qualities only apply to the URL they came from
-                const previous = qualitySelect.value;
-                setQualityOptions(DEFAULT_QUALITIES);
-                qualitySelect.value = DEFAULT_QUALITIES.some(([v]) => v === previous) ? previous : "";
-                setQualityStatus("");
-                checkQualityBtn.disabled = !/^https?:\/\//i.test(url || "");
-            }
-
-            async function fetchPlaylist(url) {
-                const controller = new AbortController();
-                const timer = setTimeout(() => controller.abort(), 15000);
-                try {
-                    const response = await fetch(url, {
-                        credentials: "omit",
-                        signal: controller.signal,
-                    });
-                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-
-                    // Read in chunks so a direct video link is not downloaded in full
-                    const reader = response.body.getReader();
-                    const decoder = new TextDecoder();
-                    let text = "";
-                    while (true) {
-                        const { done, value } = await reader.read();
-                        if (done) break;
-                        text += decoder.decode(value, { stream: true });
-                        if (text.length > 5000000) throw new Error("Response too large");
-                        if (text.length >= 7 && !text.startsWith("#EXTM3U")) break;
-                    }
-                    if (!text.startsWith("#EXTM3U")) {
-                        const error = new Error("Not an HLS playlist");
-                        error.notHls = true;
-                        throw error;
-                    }
-                    return { text, url: response.url || url };
-                } finally {
-                    clearTimeout(timer);
-                    controller.abort();
-                }
-            }
-
-            function parseVariants(text, baseUrl) {
-                const lines = text.split(/\r?\n/).map((line) => line.trim());
-                const byResolution = new Map();
-                lines.forEach((line, i) => {
-                    if (!line.startsWith("#EXT-X-STREAM-INF:")) return;
-                    const size = line.match(/[:,]RESOLUTION=(\d+)x(\d+)/);
-                    const uri = lines.slice(i + 1).find((l) => l && !l.startsWith("#"));
-                    if (!size || !uri) return;
-
-                    const bandwidth = line.match(/[:,]AVERAGE-BANDWIDTH=(\d+)/) || line.match(/[:,]BANDWIDTH=(\d+)/);
-                    const fps = line.match(/[:,]FRAME-RATE=([\d.]+)/);
-                    const variant = {
-                        width: Number(size[1]),
-                        height: Number(size[2]),
-                        res: Math.min(Number(size[1]), Number(size[2])),
-                        bandwidth: bandwidth ? Number(bandwidth[1]) : 0,
-                        fps: fps ? Math.round(Number(fps[1])) : 0,
-                        url: new URL(uri, baseUrl).href,
-                    };
-                    // yt-dlp picks the best match for a given "res", so list each only once
-                    const existing = byResolution.get(variant.res);
-                    if (!existing || variant.bandwidth > existing.bandwidth) {
-                        byResolution.set(variant.res, variant);
-                    }
-                });
-                return [...byResolution.values()].sort((a, b) => b.res - a.res);
-            }
-
-            // Returns 0 when the length is unknown, such as for a live stream
-            function playlistDuration(text) {
-                if (!text.includes("#EXT-X-ENDLIST")) return 0;
-                return [...text.matchAll(/^#EXTINF:([\d.]+)/gm)].reduce((sum, m) => sum + Number(m[1]), 0);
-            }
-
-            function formatDuration(seconds) {
-                const total = Math.round(seconds);
-                const h = Math.floor(total / 3600);
-                const m = Math.floor((total % 3600) / 60);
-                const sec = String(total % 60).padStart(2, "0");
-                return h ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
-            }
-
-            function formatSize(bytes) {
-                const mib = bytes / 1048576;
-                return mib >= 1024 ? `${(mib / 1024).toFixed(2)} GiB` : `${Math.max(1, Math.round(mib))} MiB`;
-            }
-
-            function describeVariant(variant, duration) {
-                const parts = [`${variant.width}x${variant.height}`];
-                if (variant.fps) parts.push(`${variant.fps} fps`);
-                if (variant.bandwidth && duration) {
-                    parts.push(`~${formatSize((variant.bandwidth * duration) / 8)}`);
-                } else if (variant.bandwidth) {
-                    parts.push(`${Math.round(variant.bandwidth / 1000)} kbps`);
-                }
-                return parts.join(" · ");
-            }
-
-            // Looks for the current playlist in a "master" playlist in the same folder
-            async function findInMaster(url) {
-                const target = new URL(url);
-                const master = new URL(url);
-                master.pathname = target.pathname.replace(/[^/]+?(\.[^./]+)?$/, "master$1");
-                if (master.pathname === target.pathname) return null;
-                try {
-                    const playlist = await fetchPlaylist(master.href);
-                    const variants = parseVariants(playlist.text, playlist.url);
-                    return variants.find((v) => new URL(v.url).pathname === target.pathname) || null;
-                } catch (_) {
-                    return null;
-                }
-            }
-
-            // Reads the size from the video itself, in browsers that can play HLS natively
-            function probeVideoSize(url) {
-                return new Promise((resolve) => {
-                    const video = document.createElement("video");
-                    if (!video.canPlayType("application/vnd.apple.mpegurl")) return resolve(null);
-                    const finish = () => {
-                        clearTimeout(timer);
-                        const { videoWidth: width, videoHeight: height } = video;
-                        video.onloadedmetadata = video.onerror = null;
-                        video.removeAttribute("src");
-                        video.load();
-                        resolve(width && height ? { width, height } : null);
-                    };
-                    const timer = setTimeout(finish, 10000);
-                    video.onloadedmetadata = video.onerror = finish;
-                    video.muted = true;
-                    video.preload = "metadata";
-                    video.src = url;
-                });
-            }
-
-            async function checkQualities() {
-                if (!currentStreamUrl) return;
-                const checkId = ++qualityCheckId;
-                checkQualityBtn.disabled = true;
-                setQualityStatus("Checking...");
-
-                try {
-                    const playlist = await fetchPlaylist(currentStreamUrl);
-                    const variants = parseVariants(playlist.text, playlist.url);
-                    const isMaster = playlist.text.includes("#EXT-X-STREAM-INF:");
-                    let duration = 0;
-                    let single = null;
-                    if (!isMaster) {
-                        duration = playlistDuration(playlist.text);
-                        single = (await findInMaster(playlist.url)) || (await probeVideoSize(playlist.url));
-                    } else if (variants.length) {
-                        try {
-                            duration = playlistDuration((await fetchPlaylist(variants[0].url)).text);
-                        } catch (_) {
-                            // Length and size are extras; the qualities are still usable
-                        }
-                    }
-                    if (checkId !== qualityCheckId) return;
-
-                    const length = duration ? ` Length: ${formatDuration(duration)}.` : "";
-                    if (!isMaster) {
-                        setQualityOptions([["", single ? describeVariant(single, duration) : "Only one quality (resolution unknown)"]]);
-                        setQualityStatus(`This link has only one quality.${length} To choose another, copy the master playlist request instead.`);
-                        convertCurlToYtDlp();
-                    } else if (!variants.length) {
-                        setQualityStatus("This playlist does not list any resolutions. Run this to see what is available:", true);
-                    } else {
-                        const previous = qualitySelect.value;
-                        setQualityOptions([
-                            ["", describeVariant(variants[0], duration)],
-                            ...variants.slice(1).map((v) => [String(v.res), describeVariant(v, duration)]),
-                        ]);
-                        // Keep an earlier limit by selecting what yt-dlp would pick for it
-                        if (previous) {
-                            const index = variants.findIndex((v) => v.res <= Number(previous));
-                            qualitySelect.selectedIndex = index === -1 ? variants.length - 1 : index;
-                        }
-                        const count = variants.length === 1 ? "1 quality" : `${variants.length} qualities`;
-                        setQualityStatus(`Found ${count}.${length}`);
-                        convertCurlToYtDlp();
-                    }
-                } catch (error) {
-                    if (checkId !== qualityCheckId) return;
-                    setQualityStatus(
-                        error.notHls
-                            ? "This link is not an HLS playlist, so its qualities can't be read here. Run this to list them:"
-                            : "The browser could not read this playlist (blocked by the site, or the link expired). The limits above still work, or run this to list the qualities:",
-                        true,
-                    );
-                } finally {
-                    if (checkId === qualityCheckId) checkQualityBtn.disabled = false;
-                }
-            }
+            /* ---------- Reading the cURL command ---------- */
 
             function sanitizeTitleString(str) {
                 return decodeURIComponent(str)
@@ -651,47 +1075,6 @@
                 return `${y}-${m}-${d}`;
             }
 
-            function appendTitleTag(tag) {
-                const current = customFilenameInput.value.trim();
-                if (!current) {
-                    customFilenameInput.value = tag;
-                } else if (tag.startsWith("[")) {
-                    customFilenameInput.value = `${current} ${tag}`;
-                } else {
-                    customFilenameInput.value = `${tag} - ${current}`;
-                }
-                convertCurlToYtDlp();
-                customFilenameInput.focus();
-            }
-
-            function clearCustomTitle() {
-                customFilenameInput.value = "";
-                convertCurlToYtDlp();
-                customFilenameInput.focus();
-            }
-
-            function clearAll() {
-                curlInput.value = "";
-                customFilenameInput.value = "";
-                qualitySelect.value = "";
-                ytdlpOutput.textContent = "The generated command will appear here after conversion.";
-                copyButton.disabled = true;
-                setStreamUrl(null);
-                segmentWarning.classList.add("hidden");
-                genericTitleWarning.classList.add("hidden");
-                titleSuggestionContainer.classList.add("hidden");
-                curlInput.focus();
-            }
-
-            function applySuggestedTitle() {
-                const suggested = suggestedTitleText.textContent;
-                if (suggested) {
-                    customFilenameInput.value = suggested;
-                    convertCurlToYtDlp();
-                    showMessage(`Applied title: ${suggested}`);
-                }
-            }
-
             function isSegmentChunkUrl(urlString) {
                 if (!urlString) return false;
                 try {
@@ -718,18 +1101,6 @@
                 } catch (_) {
                     return false;
                 }
-            }
-
-            function showMessage(msg, type = "success") {
-                messageBox.textContent = msg;
-                messageBox.className = `fixed bottom-4 right-4 p-3 rounded-lg shadow-lg transition-opacity duration-300 ${
-                    type === "success" ? "bg-green-500" : "bg-red-500"
-                }`;
-                messageBox.style.display = "block";
-
-                setTimeout(() => {
-                    messageBox.style.display = "none";
-                }, 3000);
             }
 
             function escapeSingleQuote(str) {
@@ -798,40 +1169,10 @@
                 return args;
             }
 
-            function convertCurlToYtDlp() {
-                const rawInput = curlInput.value.trim();
-
-                if (!rawInput) {
-                    ytdlpOutput.textContent = "Please paste a cURL command.";
-                    copyButton.disabled = true;
-                    setStreamUrl(null);
-                    segmentWarning.classList.add("hidden");
-                    genericTitleWarning.classList.add("hidden");
-                    titleSuggestionContainer.classList.add("hidden");
-                    return;
-                }
-
-                const args = tokenizeCurl(rawInput);
-                if (args.length === 0) {
-                    ytdlpOutput.textContent = "Please paste a cURL command.";
-                    copyButton.disabled = true;
-                    setStreamUrl(null);
-                    segmentWarning.classList.add("hidden");
-                    genericTitleWarning.classList.add("hidden");
-                    titleSuggestionContainer.classList.add("hidden");
-                    return;
-                }
-
-                let startIndex = 0;
-                if (/^curl(\.exe)?$/i.test(args[0])) {
-                    startIndex = 1;
-                }
-
-                let url = null;
-                const headers = [];
-                let cookieString = "";
-                let userAgent = "";
-                let refererUrl = "";
+            // Returns null when there is no link to download
+            function parseCurl(text) {
+                const args = tokenizeCurl(text);
+                const result = { url: null, headers: [], cookie: "", userAgent: "", referer: "", total: 0 };
                 const positional = [];
 
                 const knownOptionsWithArg = new Set([
@@ -853,261 +1194,757 @@
                     "--cacert", "--cert", "--key"
                 ]);
 
-                function processHeader(headerVal) {
-                    const colonIdx = headerVal.indexOf(":");
-                    if (colonIdx === -1) {
-                        headers.push(`--add-header '${escapeSingleQuote(headerVal)}'`);
-                        return;
-                    }
-                    const name = headerVal.substring(0, colonIdx).trim().toLowerCase();
-                    const value = headerVal.substring(colonIdx + 1).trim();
-
+                function addHeader(header) {
+                    const colon = header.indexOf(":");
+                    const name = colon === -1 ? "" : header.substring(0, colon).trim().toLowerCase();
+                    const value = header.substring(colon + 1).trim();
+                    result.total++;
                     if (name === "cookie") {
-                        cookieString = value;
+                        result.cookie = value;
                     } else if (name === "user-agent") {
-                        userAgent = value;
-                    } else if (name === "referer") {
-                        refererUrl = value;
-                        headers.push(`--add-header '${escapeSingleQuote(headerVal)}'`);
-                    } else if (name === "range" || name === "if-range") {
-                        // Skip partial range headers from browser streams to avoid corrupt files
-                        return;
-                    } else if (
-                        cleanHeaders.checked &&
-                        (name.startsWith("sec-ch-") ||
-                            name.startsWith("sec-fetch-") ||
-                            name.startsWith(":") ||
-                            name === "priority" ||
-                            name === "accept-encoding" ||
-                            name === "content-length" ||
-                            name === "connection" ||
-                            name === "host" ||
-                            name === "upgrade-insecure-requests" ||
-                            name === "dnt")
-                    ) {
-                        return;
+                        result.userAgent = value;
                     } else {
-                        headers.push(`--add-header '${escapeSingleQuote(headerVal)}'`);
+                        if (name === "referer") result.referer = value;
+                        result.headers.push({ name, raw: header });
                     }
                 }
 
-                for (let i = startIndex; i < args.length; i++) {
+                // Reads "-H value", "-Hvalue", "--header value" and "--header=value"
+                function readOption(i, short, long) {
                     const arg = args[i];
-
-                    if (arg === "--url") {
-                        if (i + 1 < args.length) url = args[++i];
-                        continue;
-                    }
-                    if (arg.startsWith("--url=")) {
-                        url = arg.substring(6);
-                        continue;
-                    }
-
-                    if (arg === "-H" || arg === "--header") {
-                        if (i + 1 < args.length) processHeader(args[++i]);
-                        continue;
-                    }
-                    if (arg.startsWith("-H") && arg.length > 2) {
-                        processHeader(arg.substring(2));
-                        continue;
-                    }
-                    if (arg.startsWith("--header=")) {
-                        processHeader(arg.substring(9));
-                        continue;
-                    }
-
-                    if (arg === "-b" || arg === "--cookie") {
-                        if (i + 1 < args.length) cookieString = args[++i];
-                        continue;
-                    }
-                    if (arg.startsWith("-b") && arg.length > 2) {
-                        cookieString = arg.substring(2);
-                        continue;
-                    }
-                    if (arg.startsWith("--cookie=")) {
-                        cookieString = arg.substring(9);
-                        continue;
-                    }
-
-                    if (arg === "-A" || arg === "--user-agent") {
-                        if (i + 1 < args.length) userAgent = args[++i];
-                        continue;
-                    }
-                    if (arg.startsWith("-A") && arg.length > 2) {
-                        userAgent = arg.substring(2);
-                        continue;
-                    }
-                    if (arg.startsWith("--user-agent=")) {
-                        userAgent = arg.substring(13);
-                        continue;
-                    }
-
-                    if (arg === "-e" || arg === "--referer") {
-                        if (i + 1 < args.length) processHeader("Referer: " + args[++i]);
-                        continue;
-                    }
-                    if (arg.startsWith("-e") && arg.length > 2) {
-                        processHeader("Referer: " + arg.substring(2));
-                        continue;
-                    }
-                    if (arg.startsWith("--referer=")) {
-                        processHeader("Referer: " + arg.substring(10));
-                        continue;
-                    }
-
-                    const lower = arg.toLowerCase();
-                    if (knownOptionsWithArg.has(lower)) {
-                        i++;
-                        continue;
-                    }
-
-                    if (arg.startsWith("-")) {
-                        continue;
-                    }
-
-                    positional.push(arg);
+                    if (arg === short || arg === long) return { value: args[i + 1], next: i + 1 };
+                    if (short && arg.startsWith(short)) return { value: arg.substring(short.length), next: i };
+                    if (arg.startsWith(`${long}=`)) return { value: arg.substring(long.length + 1), next: i };
+                    return null;
                 }
 
-                if (!url) {
-                    url = positional.find((p) => /^https?:\/\//i.test(p)) || positional[0] || null;
+                const readers = [
+                    [null, "--url", (value) => (result.url = value)],
+                    ["-H", "--header", addHeader],
+                    ["-b", "--cookie", (value) => addHeader(`cookie: ${value}`)],
+                    ["-A", "--user-agent", (value) => addHeader(`user-agent: ${value}`)],
+                    ["-e", "--referer", (value) => addHeader(`Referer: ${value}`)],
+                ];
+
+                for (let i = /^curl(\.exe)?$/i.test(args[0] || "") ? 1 : 0; i < args.length; i++) {
+                    let option = null;
+                    for (const [short, long, apply] of readers) {
+                        option = readOption(i, short, long);
+                        if (option) {
+                            if (option.value !== undefined) apply(option.value);
+                            i = option.next;
+                            break;
+                        }
+                    }
+                    if (option) continue;
+                    if (knownOptionsWithArg.has(args[i].toLowerCase())) i++;
+                    else if (!args[i].startsWith("-")) positional.push(args[i]);
                 }
 
-                if (!url) {
-                    ytdlpOutput.innerHTML =
-                        "<span class='text-red-400'>Error: Could not find a valid URL in the command.</span>";
-                    copyButton.disabled = true;
-                    setStreamUrl(null);
-                    segmentWarning.classList.add("hidden");
-                    genericTitleWarning.classList.add("hidden");
-                    titleSuggestionContainer.classList.add("hidden");
+                result.url ||= positional.find((arg) => /^https?:\/\//i.test(arg)) || positional[0] || "";
+                return /^(https?:\/\/|[\w-]+(\.[\w-]+)+([:/?]|$))/i.test(result.url) ? result : null;
+            }
+
+            function isBloatHeader(name) {
+                return (
+                    name.startsWith("sec-ch-") ||
+                    name.startsWith("sec-fetch-") ||
+                    ["priority", "accept-encoding", "content-length", "connection", "host", "upgrade-insecure-requests", "dnt"].includes(name)
+                );
+            }
+
+            // Returns each command as [flag, value] pairs
+            function buildCommands(source, options) {
+                const quote = (value) => `'${escapeSingleQuote(value)}'`;
+                // Partial range headers from browser streams would corrupt the file
+                const headers = source.headers.filter(
+                    ({ name }) => name !== "range" && name !== "if-range" && !(options.clean && isBloatHeader(name)),
+                );
+                const sent = headers.map(({ raw }) => ["--add-header", quote(raw)]);
+                let kept = headers.length;
+                if (options.impersonate) {
+                    // Skip --user-agent: a mismatched one would undermine the impersonated fingerprint
+                    sent.push(["--impersonate", "chrome"]);
+                } else if (source.userAgent) {
+                    sent.push(["--user-agent", quote(source.userAgent)]);
+                    kept++;
+                }
+                if (source.cookie && options.cookies) {
+                    sent.push(["--add-header", quote(`cookie: ${source.cookie}`)]);
+                    kept++;
+                }
+
+                const command = [["yt-dlp"]];
+                if (options.fast) command.push(["-N", "8"]);
+                if (options.remux) command.push(["--remux-video", "mp4"]);
+                if (options.quality) command.push(["-S", `'res:${options.quality}'`]);
+                command.push(...sent);
+                command.push(["-o", quote(`${sanitizeFilename(options.name) || "%(title)s"}.%(ext)s`)]);
+                command.push(["", quote(source.url)]);
+                return { command, list: [["yt-dlp"], ["-F"], ...sent, ["", quote(source.url)]], kept };
+            }
+
+            function joinCommand(parts) {
+                return parts.map((part) => part.filter(Boolean).join(" ")).join(" ");
+            }
+
+            // "https://media.example.com/a/b/master.m3u8?x=1" becomes "master.m3u8 from media.example.com"
+            function describeLink(url) {
+                try {
+                    const { host, pathname } = new URL(/^https?:/i.test(url) ? url : `https://${url}`);
+                    const file = pathname.split("/").filter(Boolean).pop();
+                    return file ? `${decodeURIComponent(file)} from ${host}` : host;
+                } catch (_) {
+                    return url;
+                }
+            }
+
+            /* ---------- Reading the playlist ---------- */
+
+            async function fetchPlaylist(url) {
+                const controller = new AbortController();
+                const timer = setTimeout(() => controller.abort(), 15000);
+                try {
+                    const response = await fetch(url, {
+                        credentials: "omit",
+                        signal: controller.signal,
+                    });
+                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+                    // Read in chunks so a direct video link is not downloaded in full
+                    const reader = response.body.getReader();
+                    const decoder = new TextDecoder();
+                    let text = "";
+                    while (true) {
+                        const { done, value } = await reader.read();
+                        if (done) break;
+                        text += decoder.decode(value, { stream: true });
+                        if (text.length > 5000000) throw new Error("Response too large");
+                        if (text.length >= 7 && !text.startsWith("#EXTM3U")) break;
+                    }
+                    if (!text.startsWith("#EXTM3U")) {
+                        const error = new Error("Not an HLS playlist");
+                        error.notHls = true;
+                        throw error;
+                    }
+                    return { text, url: response.url || url };
+                } finally {
+                    clearTimeout(timer);
+                    controller.abort();
+                }
+            }
+
+            function parseVariants(text, baseUrl) {
+                const lines = text.split(/\r?\n/).map((line) => line.trim());
+                const byResolution = new Map();
+                lines.forEach((line, i) => {
+                    if (!line.startsWith("#EXT-X-STREAM-INF:")) return;
+                    const size = line.match(/[:,]RESOLUTION=(\d+)x(\d+)/);
+                    const uri = lines.slice(i + 1).find((l) => l && !l.startsWith("#"));
+                    if (!size || !uri) return;
+
+                    const bandwidth = line.match(/[:,]AVERAGE-BANDWIDTH=(\d+)/) || line.match(/[:,]BANDWIDTH=(\d+)/);
+                    const fps = line.match(/[:,]FRAME-RATE=([\d.]+)/);
+                    const variant = {
+                        width: Number(size[1]),
+                        height: Number(size[2]),
+                        res: Math.min(Number(size[1]), Number(size[2])),
+                        bandwidth: bandwidth ? Number(bandwidth[1]) : 0,
+                        fps: fps ? Math.round(Number(fps[1])) : 0,
+                        url: new URL(uri, baseUrl).href,
+                    };
+                    // yt-dlp picks the best match for a given "res", so list each only once
+                    const existing = byResolution.get(variant.res);
+                    if (!existing || variant.bandwidth > existing.bandwidth) {
+                        byResolution.set(variant.res, variant);
+                    }
+                });
+                return [...byResolution.values()].sort((a, b) => b.res - a.res);
+            }
+
+            // Returns 0 when the length is unknown, such as for a live stream
+            function playlistDuration(text) {
+                if (!text.includes("#EXT-X-ENDLIST")) return 0;
+                return [...text.matchAll(/^#EXTINF:([\d.]+)/gm)].reduce((sum, m) => sum + Number(m[1]), 0);
+            }
+
+            function formatDuration(seconds) {
+                const total = Math.round(seconds);
+                const h = Math.floor(total / 3600);
+                const m = Math.floor((total % 3600) / 60);
+                const sec = String(total % 60).padStart(2, "0");
+                return h ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
+            }
+
+            function formatSize(bytes) {
+                const mib = bytes / 1048576;
+                return mib >= 1024 ? `${(mib / 1024).toFixed(2)} GiB` : `${Math.max(1, Math.round(mib))} MiB`;
+            }
+
+            // Looks for the current playlist in a "master" playlist in the same folder
+            async function findInMaster(url) {
+                const target = new URL(url);
+                const master = new URL(url);
+                master.pathname = target.pathname.replace(/[^/]+?(\.[^./]+)?$/, "master$1");
+                if (master.pathname === target.pathname) return null;
+                try {
+                    const playlist = await fetchPlaylist(master.href);
+                    const variants = parseVariants(playlist.text, playlist.url);
+                    return variants.find((v) => new URL(v.url).pathname === target.pathname) || null;
+                } catch (_) {
+                    return null;
+                }
+            }
+
+            // Reads the size from the video itself, in browsers that can play HLS natively
+            function probeVideoSize(url) {
+                return new Promise((resolve) => {
+                    const video = document.createElement("video");
+                    if (!video.canPlayType("application/vnd.apple.mpegurl")) return resolve(null);
+                    const finish = () => {
+                        clearTimeout(timer);
+                        const { videoWidth: width, videoHeight: height } = video;
+                        video.onloadedmetadata = video.onerror = null;
+                        video.removeAttribute("src");
+                        video.load();
+                        resolve(width && height ? { width, height } : null);
+                    };
+                    const timer = setTimeout(finish, 10000);
+                    video.onloadedmetadata = video.onerror = finish;
+                    video.muted = true;
+                    video.preload = "metadata";
+                    video.src = url;
+                });
+            }
+
+            function describeVariant(variant, duration, value) {
+                const label = `${variant.width}x${variant.height}${variant.fps ? ` · ${variant.fps} fps` : ""}`;
+                let detail = "";
+                if (variant.bandwidth && duration) {
+                    detail = `~${formatSize((variant.bandwidth * duration) / 8)}`;
+                } else if (variant.bandwidth) {
+                    detail = `${Math.round(variant.bandwidth / 1000)} kbps`;
+                }
+                return { value, label, detail };
+            }
+
+            // Shows quality choices; "loading" adds placeholders the size of the rows to come
+            function showQualities(options, { note = "", length = "", loading = false, fallback = false } = {}) {
+                resize($("quality"), () => {
+                    const hadFocus = qualityList.contains(document.activeElement);
+                    if (!options.some((option) => option.value === quality)) quality = "";
+                    const rows = options.map((option) => {
+                        const label = document.createElement("label");
+                        label.className = "q";
+                        const input = document.createElement("input");
+                        input.type = "radio";
+                        input.name = "quality";
+                        input.value = option.value;
+                        input.checked = option.value === quality;
+                        const name = document.createElement("span");
+                        name.textContent = option.label;
+                        const detail = document.createElement("span");
+                        detail.textContent = option.detail || "";
+                        label.append(input, name, detail);
+                        return label;
+                    });
+                    for (let i = 0; loading && i < 2; i++) {
+                        const row = document.createElement("div");
+                        row.className = "q skeleton";
+                        row.setAttribute("aria-hidden", "true");
+                        row.append(document.createElement("i"), document.createElement("i"));
+                        rows.push(row);
+                    }
+                    qualityList.replaceChildren(...rows);
+                    if (hadFocus) qualityList.querySelector(":checked").focus({ preventScroll: true });
+                    $("quality-length").textContent = length;
+                    $("quality-note").textContent = note;
+                    $("quality-note").hidden = !note;
+                    $("fallback").hidden = !fallback;
+                    $("recheck-btn").hidden = !fallback;
+                });
+            }
+
+            async function checkQualities() {
+                const checkId = ++qualityCheckId;
+                const { url } = request;
+                if (!/^https?:\/\//i.test(url) || isSegmentChunkUrl(url)) {
+                    showQualities(DEFAULT_QUALITIES);
                     return;
                 }
+                quality = "";
+                showQualities([BEST], { length: "Checking...", loading: true });
 
-                setStreamUrl(url);
-
-                if (isSegmentChunkUrl(url)) {
-                    segmentWarning.classList.remove("hidden");
-                } else {
-                    segmentWarning.classList.add("hidden");
-                }
-
-                const candidateTitle = extractCandidateTitle(refererUrl, url);
-                const currentCustom = customFilenameInput.value.trim();
-                if (candidateTitle && candidateTitle !== currentCustom) {
-                    suggestedTitleText.textContent = candidateTitle;
-                    titleSuggestionContainer.classList.remove("hidden");
-                } else {
-                    titleSuggestionContainer.classList.add("hidden");
-                }
-
-                const genericName = isGenericStreamName(url);
-                if (genericName && !currentCustom) {
-                    genericStreamFilename.textContent = genericName;
-                    const baseName = genericName.split(".")[0];
-                    genericFallbackName.textContent = remuxMp4.checked ? `${baseName}.mp4` : `${baseName}.%(ext)s`;
-                    genericTitleWarning.classList.remove("hidden");
-                } else {
-                    genericTitleWarning.classList.add("hidden");
-                }
-
-                const cmdParts = ["yt-dlp"];
-
-                if (fastDownload.checked) {
-                    cmdParts.push("-N 8");
-                }
-
-                if (remuxMp4.checked) {
-                    cmdParts.push("--remux-video mp4");
-                }
-
-                if (qualitySelect.value) {
-                    cmdParts.push(`-S 'res:${qualitySelect.value}'`);
-                }
-
-                const requestParts = [];
-                if (headers.length > 0) {
-                    requestParts.push(headers.join(" "));
-                }
-
-                if (impersonateChrome.checked) {
-                    // Skip --user-agent: a mismatched UA would undermine the impersonated fingerprint
-                    requestParts.push("--impersonate chrome");
-                } else if (userAgent) {
-                    requestParts.push(`--user-agent "${userAgent.replace(/"/g, '\\"')}"`);
-                }
-
-                if (cookieString && includeCookies.checked) {
-                    requestParts.push(`--add-header 'cookie: ${escapeSingleQuote(cookieString)}'`);
-                }
-                cmdParts.push(...requestParts);
-
-                const sanitizedCustom = sanitizeFilename(currentCustom);
-                const outputTemplate = sanitizedCustom
-                    ? `${sanitizedCustom}.%(ext)s`
-                    : "%(title)s.%(ext)s";
-                cmdParts.push(`-o '${escapeSingleQuote(outputTemplate)}'`);
-
-                cmdParts.push(`'${escapeSingleQuote(url)}'`);
-
-                ytdlpOutput.textContent = cmdParts.join(" ");
-                listFormatsCommand.textContent = ["yt-dlp -F", ...requestParts, `'${escapeSingleQuote(url)}'`].join(" ");
-                copyButton.disabled = false;
-            }
-
-            function copyToClipboard(elementId) {
-                const textToCopy =
-                    document.getElementById(elementId).textContent;
-
-                // Fallback for iframe and local file context compatibility
                 try {
-                    const tempTextArea = document.createElement("textarea");
-                    tempTextArea.value = textToCopy;
-                    document.body.appendChild(tempTextArea);
-                    tempTextArea.select();
-                    document.execCommand("copy");
-                    document.body.removeChild(tempTextArea);
-                    showMessage("Copied to clipboard!");
-                } catch (err) {
-                    showMessage("Failed to copy command.", "error");
-                    console.error("Copy failed: ", err);
+                    const playlist = await fetchPlaylist(url);
+                    const variants = parseVariants(playlist.text, playlist.url);
+                    const isMaster = playlist.text.includes("#EXT-X-STREAM-INF:");
+                    let duration = 0;
+                    let single = null;
+                    if (!isMaster) {
+                        duration = playlistDuration(playlist.text);
+                        single = (await findInMaster(playlist.url)) || (await probeVideoSize(playlist.url));
+                    } else if (variants.length) {
+                        try {
+                            duration = playlistDuration((await fetchPlaylist(variants[0].url)).text);
+                        } catch (_) {
+                            // Length and size are extras; the qualities are still usable
+                        }
+                    }
+                    if (checkId !== qualityCheckId) return;
+
+                    const length = duration ? `Length ${formatDuration(duration)}` : "";
+                    if (!isMaster) {
+                        showQualities([single ? describeVariant(single, duration, "") : { value: "", label: "Resolution unknown" }], {
+                            length,
+                            note: "This link has only one quality. To choose another, copy the master request instead.",
+                        });
+                    } else if (!variants.length) {
+                        showQualities(DEFAULT_QUALITIES, {
+                            note: "This playlist doesn't list its resolutions. Run this to see what is available:",
+                            fallback: true,
+                        });
+                    } else {
+                        showQualities(
+                            variants.map((variant, i) => describeVariant(variant, duration, i ? String(variant.res) : "")),
+                            { length },
+                        );
+                    }
+                } catch (error) {
+                    if (checkId !== qualityCheckId) return;
+                    showQualities(DEFAULT_QUALITIES, {
+                        note: error.notHls
+                            ? "This isn't an HLS playlist, so its qualities can't be read here. Run this to list them:"
+                            : "The site blocked the quality check, or the link expired. These limits still work, or run this to list the real ones:",
+                        fallback: true,
+                    });
+                }
+                renderCommand();
+            }
+
+            /* ---------- Page ---------- */
+
+            function renderCommand() {
+                if (!request) return;
+                const built = buildCommands(request, {
+                    fast: $("fast-download").checked,
+                    remux: $("remux-mp4").checked,
+                    clean: $("clean-headers").checked,
+                    cookies: $("include-cookies").checked,
+                    impersonate: $("impersonate-chrome").checked,
+                    quality,
+                    name: nameInput.value.trim(),
+                });
+                const text = joinCommand(built.command);
+                if (text !== commandText) {
+                    commandText = text;
+                    resize($("out"), () => showCommand($("command"), built.command));
+                }
+                listCommandText = joinCommand(built.list);
+                showCommand($("list-command"), built.list);
+
+                const { cookie, total, url } = request;
+                const cookieNote = cookie && !$("include-cookies").checked ? ", cookies left out" : "";
+                $("summary-headers").textContent = `${built.kept} of ${total} headers kept${cookieNote}`;
+                $("cookie-state").textContent = cookie ? "Found in your cURL." : "None in your cURL.";
+
+                // Filename help always takes one line, so typing never moves the page
+                const name = sanitizeFilename(nameInput.value);
+                const generic = isGenericStreamName(url);
+                const ext = $("remux-mp4").checked ? "mp4" : "...";
+                $("name-hint").textContent = name
+                    ? `Saves as ${name}.${ext}`
+                    : generic
+                      ? `Name it, or it saves as ${generic.replace(/\.[^.]*$/, "")}.${ext}`
+                      : "Leave empty to use the video's own title";
+                document.querySelector(".name").classList.toggle("missing", needsName());
+                const title = extractCandidateTitle(request.referer, url);
+                $("use-title").hidden = !title || title === nameInput.value.trim();
+                $("use-title").firstElementChild.textContent = `Use "${title}"`;
+            }
+
+            function needsName() {
+                return !sanitizeFilename(nameInput.value) && Boolean(isGenericStreamName(request.url));
+            }
+
+            function showCommand(element, parts) {
+                element.replaceChildren(
+                    ...parts.flatMap(([flag, value], i) => {
+                        const nodes = i ? [" "] : [];
+                        if (flag) {
+                            const b = document.createElement("b");
+                            b.textContent = flag;
+                            nodes.push(b);
+                        }
+                        if (value) nodes.push((flag ? " " : "") + value);
+                        return nodes;
+                    }),
+                );
+            }
+
+            function setStartNote(text, isError = false) {
+                $("start-note").textContent = text;
+                $("start-note").classList.toggle("error", isError);
+                curlInput.setAttribute("aria-invalid", String(isError));
+            }
+
+            function updateConvertButton() {
+                $("convert-btn").classList.toggle("swapped", Boolean(curlInput.value.trim()));
+                $("convert-btn").setAttribute("aria-label", curlInput.value.trim() ? "Convert" : "Paste from clipboard");
+            }
+
+            function convert() {
+                const parsed = parseCurl(curlInput.value);
+                updateConvertButton();
+                if (!parsed) {
+                    const message = "No link found. Paste the whole command, starting with curl.";
+                    if (root.dataset.view === "done") showStart();
+                    setStartNote(message, true);
+                    curlInput.focus();
+                    return;
+                }
+                const isNewLink = !request || request.url !== parsed.url;
+                request = parsed;
+                const show = () => {
+                    root.dataset.view = "done";
+                    setStartNote(START_NOTE);
+                    $("summary-link").textContent = describeLink(parsed.url);
+                    $("summary-link").title = parsed.url;
+                    $("segment-warning").hidden = !isSegmentChunkUrl(parsed.url);
+                    if (isNewLink) checkQualities();
+                    renderCommand();
+                    scrollTo(0, 0);
+                    // Enter copies the command from either place. On touch screens, focusing the
+                    // filename would open the keyboard over the page, so it is only highlighted.
+                    const target = needsName() && !touchFirst ? nameInput : $("copy-btn");
+                    target.focus({ preventScroll: true });
+                };
+                // Replacing one link with another keeps the layout, so it needs no page transition
+                if (root.dataset.view === "done") show();
+                else transition(show);
+            }
+
+            function showStart() {
+                transition(() => {
+                    root.dataset.view = "start";
+                    updateConvertButton();
+                    scrollTo(0, 0);
+                    curlInput.focus({ preventScroll: true });
+                });
+            }
+
+            function clearAll() {
+                qualityCheckId++; // Ignore any check still running
+                transition(() => {
+                    request = null;
+                    quality = "";
+                    commandText = "";
+                    curlInput.value = "";
+                    nameInput.value = "";
+                    root.dataset.view = "start";
+                    setStartNote(START_NOTE);
+                    updateConvertButton();
+                    scrollTo(0, 0);
+                    curlInput.focus({ preventScroll: true });
+                });
+            }
+
+            function load(text) {
+                curlInput.value = text;
+                nameInput.value = "";
+                convert();
+            }
+
+            async function pasteOrConvert() {
+                if (curlInput.value.trim()) return convert();
+                try {
+                    const text = await navigator.clipboard.readText();
+                    if (text.trim()) return load(text);
+                    setStartNote("Your clipboard is empty. Copy the cURL command first.", true);
+                } catch (_) {
+                    setStartNote("The browser didn't allow reading the clipboard. Paste into the box above instead.", true);
+                }
+                curlInput.focus();
+            }
+
+            async function copyText(text) {
+                try {
+                    await navigator.clipboard.writeText(text);
+                    return true;
+                } catch (_) {
+                    // Fallback for pages opened without HTTPS
+                    const area = document.createElement("textarea");
+                    area.value = text;
+                    area.style.cssText = "position:fixed;top:0;opacity:0";
+                    const focused = document.activeElement;
+                    document.body.append(area);
+                    area.select();
+                    const copied = document.execCommand("copy");
+                    area.remove();
+                    focused?.focus({ preventScroll: true });
+                    return copied;
                 }
             }
 
-            setQualityOptions(DEFAULT_QUALITIES);
-
-            curlInput.addEventListener("paste", () => {
-                setTimeout(() => {
-                    convertCurlToYtDlp();
-                    if (!checkQualityBtn.disabled && !isSegmentChunkUrl(currentStreamUrl)) {
-                        checkQualities();
+            document.querySelectorAll("[data-copy]").forEach((button) => {
+                let timer;
+                button.addEventListener("click", async () => {
+                    const copied = await copyText(button.dataset.copy === "command" ? commandText : listCommandText);
+                    $("live").textContent = "";
+                    if (copied) {
+                        button.classList.add("swapped");
+                        clearTimeout(timer);
+                        timer = setTimeout(() => button.classList.remove("swapped"), 1600);
                     }
-                    if (!genericTitleWarning.classList.contains("hidden") && !customFilenameInput.value.trim()) {
-                        customFilenameInput.focus();
-                    }
-                }, 20);
+                    setTimeout(() => ($("live").textContent = copied ? "Copied" : "Copy failed. Select the command and copy it."), 50);
+                });
             });
-            curlInput.addEventListener("input", convertCurlToYtDlp);
 
-            includeCookies.addEventListener("change", convertCurlToYtDlp);
-            fastDownload.addEventListener("change", convertCurlToYtDlp);
-            cleanHeaders.addEventListener("change", convertCurlToYtDlp);
-            remuxMp4.addEventListener("change", convertCurlToYtDlp);
-            impersonateChrome.addEventListener("change", convertCurlToYtDlp);
-            qualitySelect.addEventListener("change", convertCurlToYtDlp);
-            customFilenameInput.addEventListener("input", convertCurlToYtDlp);
-            customFilenameInput.addEventListener("blur", () => {
-                const cleaned = sanitizeFilename(customFilenameInput.value);
-                if (cleaned !== customFilenameInput.value) {
-                    customFilenameInput.value = cleaned;
-                    convertCurlToYtDlp();
+            function setName(value) {
+                nameInput.value = value;
+                renderCommand();
+                nameInput.focus();
+            }
+
+            $("convert-btn").addEventListener("click", pasteOrConvert);
+            $("edit-btn").addEventListener("click", showStart);
+            $("clear-btn").addEventListener("click", clearAll);
+            $("recheck-btn").addEventListener("click", checkQualities);
+            $("use-title").addEventListener("click", () => setName(extractCandidateTitle(request.referer, request.url)));
+            $("add-date").addEventListener("click", () => {
+                const current = nameInput.value.trim();
+                setName(current ? `${getTodayDate()} - ${current}` : getTodayDate());
+            });
+            $("add-resolution").addEventListener("click", () => setName(`${nameInput.value.trim()} [%(resolution)s]`.trim()));
+            nameInput.addEventListener("input", renderCommand);
+            nameInput.addEventListener("keydown", (e) => {
+                if (e.key === "Enter" && !e.isComposing) {
+                    e.preventDefault();
+                    $("copy-btn").click();
                 }
+            });
+            nameInput.addEventListener("blur", () => {
+                const cleaned = sanitizeFilename(nameInput.value);
+                if (cleaned !== nameInput.value) {
+                    nameInput.value = cleaned;
+                    renderCommand();
+                }
+            });
+            qualityList.addEventListener("change", (e) => {
+                quality = e.target.value;
+                renderCommand();
+            });
+            document.querySelectorAll(".check input").forEach((input) => input.addEventListener("change", renderCommand));
+            curlInput.addEventListener("input", () => {
+                updateConvertButton();
+                if (curlInput.getAttribute("aria-invalid") === "true") setStartNote(START_NOTE);
+            });
+            curlInput.addEventListener("keydown", (e) => {
+                if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                    e.preventDefault();
+                    pasteOrConvert();
+                }
+            });
+
+            // Pasting a command works anywhere on the page; other text can still go in the filename
+            document.addEventListener("paste", (e) => {
+                if ($("picker").open) return;
+                const text = e.clipboardData?.getData("text/plain") || "";
+                if (e.target === nameInput && !/^\s*curl(\.exe)?\s/i.test(text)) return;
+                if (e.target === curlInput) {
+                    // Pasting a bit of text while editing should not leave the editor
+                    if (/^\s*curl|https?:\/\//i.test(text)) setTimeout(convert);
+                    return;
+                }
+                if (!text.trim()) return;
+                e.preventDefault();
+                load(text);
             });
 
             document.addEventListener("keydown", (e) => {
+                if ($("picker").open) return;
                 if (e.key === "Escape") {
                     clearAll();
+                } else if (e.key.toLowerCase() === "t" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.matches("textarea, input[type=text]")) {
+                    e.preventDefault();
+                    openPicker();
                 }
             });
+
+            /* ---------- Themes ---------- */
+
+            const THEMES = [
+                ["tokyo-night", "Tokyo Night"],
+                ["catppuccin", "Catppuccin"],
+                ["catppuccin-latte", "Catppuccin Latte"],
+                ["ethereal", "Ethereal"],
+                ["everforest", "Everforest"],
+                ["flexoki-light", "Flexoki Light"],
+                ["gruvbox", "Gruvbox"],
+                ["hackerman", "Hackerman"],
+                ["kanagawa", "Kanagawa"],
+                ["last-horizon", "Last Horizon"],
+                ["lumon", "Lumon"],
+                ["lupine", "Lupine"],
+                ["matte-black", "Matte Black"],
+                ["miasma", "Miasma"],
+                ["nord", "Nord"],
+                ["osaka-jade", "Osaka Jade"],
+                ["retro-82", "Retro 82"],
+                ["ristretto", "Ristretto"],
+                ["rose-pine", "Rose Pine"],
+                ["solitude", "Solitude"],
+                ["vantablack", "Vantablack"],
+                ["white", "White"],
+            ];
+            const picker = $("picker");
+            const stage = $("stage");
+            let picked = 0;
+
+            function currentTheme() {
+                const index = THEMES.findIndex(([id]) => id === root.dataset.theme);
+                return index < 0 ? THEMES.findIndex(([id]) => id === "tokyo-night") : index;
+            }
+
+            function applyTheme(index) {
+                const [id, name] = THEMES[index];
+                root.dataset.theme = id;
+                $("theme-name").textContent = name;
+                document.querySelector('meta[name="theme-color"]').content = getComputedStyle(root).getPropertyValue("--bg-deep").trim();
+            }
+
+            function placeCards() {
+                [...stage.children].forEach((card, i) => {
+                    let offset = i - picked;
+                    if (offset > THEMES.length / 2) offset -= THEMES.length;
+                    if (offset < -THEMES.length / 2) offset += THEMES.length;
+                    const distance = Math.abs(offset);
+                    const shift = offset ? Math.sign(offset) * (6 + Math.min(distance, 3) * 12) : 0;
+                    card.style.transform = `translateX(${shift}%) scale(${offset ? 0.88 : 1})`;
+                    card.style.zIndex = Math.max(0, 10 - distance);
+                    card.classList.toggle("on", !offset);
+                    card.classList.toggle("far", distance > 2);
+                });
+                $("picker-name").textContent = THEMES[picked][1];
+            }
+
+            function openPicker() {
+                if (!stage.children.length) {
+                    THEMES.forEach(([id, name], i) => {
+                        const card = document.createElement("button");
+                        card.type = "button";
+                        card.className = "card";
+                        card.tabIndex = -1;
+                        card.dataset.theme = id;
+                        card.dataset.index = i;
+                        card.setAttribute("aria-label", name);
+                        const mini = document.createElement("span");
+                        mini.className = "mini";
+                        const logo = $("mark").cloneNode(true);
+                        logo.removeAttribute("id");
+                        logo.removeAttribute("class");
+                        const code = document.createElement("code");
+                        code.textContent = "yt-dlp -N 8 --remux-video mp4";
+                        const swatches = document.createElement("span");
+                        swatches.className = "swatches";
+                        ["brand", "text", "border-strong", "surface-2", "selection"].forEach((color) => {
+                            const swatch = document.createElement("i");
+                            swatch.style.background = `var(--${color})`;
+                            swatches.append(swatch);
+                        });
+                        mini.append(logo, code, swatches);
+                        card.append(mini);
+                        stage.append(card);
+                    });
+                }
+                picked = currentTheme();
+                placeCards();
+                picker.showModal();
+                picker.focus();
+            }
+
+            function movePicker(step) {
+                picked = (picked + step + THEMES.length) % THEMES.length;
+                placeCards();
+            }
+
+            function usePicked() {
+                transition(() => {
+                    picker.close();
+                    applyTheme(picked);
+                });
+                try {
+                    localStorage.setItem("theme", THEMES[picked][0]);
+                } catch (_) {}
+            }
+
+            $("theme-btn").addEventListener("click", openPicker);
+            let swipeFrom = null;
+            let swiped = false;
+            picker.addEventListener("pointerdown", (e) => {
+                swipeFrom = e.pointerType === "touch" ? e.clientX : null;
+                swiped = false;
+            });
+            picker.addEventListener("pointerup", (e) => {
+                if (swipeFrom === null) return;
+                const moved = e.clientX - swipeFrom;
+                swipeFrom = null;
+                if (Math.abs(moved) > 44) {
+                    swiped = true;
+                    movePicker(moved < 0 ? 1 : -1);
+                }
+            });
+            picker.addEventListener("click", (e) => {
+                if (swiped) {
+                    swiped = false;
+                    return;
+                }
+                const arrow = e.target.closest("[data-move]");
+                const card = e.target.closest(".card");
+                if (arrow) movePicker(Number(arrow.dataset.move));
+                else if (!card) picker.close();
+                else if (Number(card.dataset.index) === picked) usePicked();
+                else {
+                    picked = Number(card.dataset.index);
+                    placeCards();
+                }
+            });
+            picker.addEventListener("keydown", (e) => {
+                const onArrow = e.target.closest("[data-move]");
+                if (e.key === "ArrowLeft") movePicker(-1);
+                else if (e.key === "ArrowRight") movePicker(1);
+                else if (e.key === "Enter" && !onArrow) usePicked();
+                else return;
+                e.preventDefault();
+            });
+
+            /* ---------- Start ---------- */
+
+            // Pixel field, denser toward the edges; seeded so it looks the same on every visit
+            (() => {
+                let seed = 7;
+                const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+                const paths = { "--field-dim": "", "--field-mid": "" };
+                for (let y = 0; y < 46; y++) {
+                    for (let x = 0; x < 88; x++) {
+                        const edge = Math.abs(x - 43.5) / 43.5;
+                        if (random() < edge ** 3.2 * 0.5 * (0.45 + y / 46)) {
+                            paths[random() < 0.12 ? "--field-mid" : "--field-dim"] += `M${x * 22} ${y * 22}h11v11h-11z`;
+                        }
+                    }
+                }
+                for (const [color, d] of Object.entries(paths)) {
+                    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+                    path.setAttribute("d", d);
+                    path.style.fill = `var(${color})`;
+                    $("field").append(path);
+                }
+            })();
+
+            applyTheme(currentTheme());
+            setStartNote(START_NOTE);
+            updateConvertButton(); // The browser may restore typed text on reload
+            if (!touchFirst) curlInput.focus({ preventScroll: true });
         </script>
     </body>
 </html>

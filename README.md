@@ -22,19 +22,22 @@ To bypass this, you typically copy the network request from your browser's Devel
 
 ## ✨ Features
 
-- **Instant Parsing**: Automatically converts your command as soon as you paste it.
+- **Instant Parsing**: Paste anywhere on the page, or use **Paste from clipboard**, and the command is ready. Press `Enter` right after pasting to copy it.
+- **Themes**: 22 color themes from [Omarchy](https://omarchy.org/). Press `T`, browse with the arrow keys, and press `Enter`. Your choice is remembered.
+- **Fits Every Screen**: Two columns on a full desktop, one on half a screen, and a fixed copy button on phones.
+- **Pasted cURL Summary**: Shows the file, host, and how many headers were kept instead of the full cURL. Click **Edit** to see or change it.
 - **Smart Title Extraction**: Scans the `Referer` URL and media path for video titles or media codes and provides a 1-click chip to populate the output filename.
-- **Generic Stream Detection & Auto-Focus**: Detects generic playlist names (`master.m3u8`, `index.m3u8`, `manifest.mpd`) and auto-focuses the title input so you can name your video immediately.
-- **Filename Sanitizer & Quick Tags**: Automatically strips filesystem-illegal characters and duplicate extensions, with quick buttons for `+ Today's Date` and `+ [%(resolution)s]`.
+- **Generic Stream Detection**: Tells you when a playlist name (`master.m3u8`, `index.m3u8`, `manifest.mpd`) would become the filename, highlights the **Filename** box, and puts your cursor there. `Enter` still copies the command.
+- **Filename Sanitizer & Quick Tags**: Automatically strips filesystem-illegal characters and duplicate extensions, with quick buttons for `+ Date` and `+ Resolution`.
 - **Fast Concurrent Downloads**: Includes a `-N 8` (`--concurrent-fragments 8`) option to download HLS/DASH fragments in parallel, boosting download speeds by up to 5x–10x.
 - **Header Translation & Bloat Sanitization**: Maps essential headers (`-H`) into `--add-header`, while stripping browser clutter (`sec-ch-*`, `sec-fetch-*`, `priority`, `accept-encoding`).
 - **Segment Chunk Warning**: Detects if you accidentally copied an individual stream chunk (`.ts` / `.m4s`) instead of the master manifest (`.m3u8` / `.mpd`).
 - **Remux to MP4**: `--remux-video mp4` toggle (enabled by default) to ensure video and audio streams are packaged cleanly into a standard MP4 file.
-- **User-Agent Extraction**: Identifies `user-agent` and isolates it into `--user-agent "<UA>"`.
+- **User-Agent Extraction**: Identifies `user-agent` and isolates it into `--user-agent '<UA>'`.
 - **Browser Impersonation**: Optional `--impersonate chrome` toggle (off by default) for servers that return `403 Forbidden` based on TLS fingerprinting. Replaces `--user-agent` and requires `curl_cffi` (`pip install "yt-dlp[default,curl-cffi]"`).
-- **Quality Selection**: Downloads the best quality by default, or pick a lower limit (`-S 'res:720'`). When you paste a cURL command, the page reads the HLS playlist to list its real resolutions, length, and estimated sizes (**Check available qualities** runs it again). For a single-quality link, it shows that quality's resolution when it can be found. If the site blocks browser access, you get a ready-to-run `yt-dlp -F` command instead.
+- **Quality Selection**: Downloads the best quality by default, or pick a lower limit (`-S 'res:720'`). When you paste a cURL command, the page reads the HLS playlist to list its real resolutions, length, and estimated sizes (**Check again** retries if it fails). For a single-quality link, it shows that quality's resolution when it can be found. If the site blocks browser access, you get a ready-to-run `yt-dlp -F` command instead.
 - **Optional Cookies**: Choose whether to include or exclude browser cookies (`-b` / `cookie:`) with a simple checkbox toggle.
-- **1-Click Reset**: "Clear All" button (or press `Esc`) resets all inputs, output, and warnings, auto-focusing the input box ready for the next video.
+- **1-Click Reset**: **Clear** (or press `Esc`) resets everything, ready for the next video.
 - **1-Click Copy**: Copy the generated terminal command with one click.
 - **100% Client-Side & Private**: Runs entirely in the browser. Your cURL command, headers, and cookies are never sent anywhere. The only request made with your data is the quality check, which runs when you paste and fetches the playlist URL directly from the video server, without your copied headers or cookies.
 
@@ -49,16 +52,16 @@ To bypass this, you typically copy the network request from your browser's Devel
    - Right-click the request &rarr; **Copy** &rarr; **Copy as cURL** (bash).
 
 2. **Convert**:
-   - Paste the copied cURL command into the input box.
+   - Paste the copied cURL command anywhere on the page.
    - *(Optional)* Check **Include Cookies** if authentication cookies are required.
    - *(Optional)* Choose a **Quality**. The options for this video load automatically when the site allows it.
-   - *(Optional)* Provide a custom filename in the **Custom Output Filename** field.
+   - *(Optional)* Provide a custom filename in the **Filename** field.
 
 3. **Run**:
-   - Click **Copy Command** (or select the output box).
+   - Click **Copy command**, or press `Enter` right after pasting.
    - Paste and run the command in your terminal:
      ```bash
-     yt-dlp --add-header '...' --user-agent "..." -o '%(title)s.%(ext)s' 'https://...'
+     yt-dlp --add-header '...' --user-agent '...' -o '%(title)s.%(ext)s' 'https://...'
      ```
 
 ---
@@ -89,7 +92,8 @@ Then navigate to `http://localhost:8080`.
 ## ⚙️ Tech Stack
 
 - **HTML5 & Vanilla JavaScript** (ES6+)
-- **[Tailwind CSS](https://tailwindcss.com/)** (via CDN)
+- **Plain CSS**, with no build step or CDN
+- **[JetBrains Mono](https://www.jetbrains.com/lp/mono/)**, self-hosted under the [SIL Open Font License](fonts/OFL.txt)
 
 ---
 
