@@ -342,6 +342,9 @@
                 margin-top: 14px;
                 font-size: 14px;
             }
+            #audio-note {
+                margin-top: 12px;
+            }
             .settings {
                 display: grid;
                 grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -846,8 +849,11 @@
                                 </button>
                             </div>
                         </div>
+                        <p class="warning" id="paste-warning" role="alert" hidden></p>
+                        <p class="warning" id="broken-warning" role="alert" hidden></p>
                         <p class="warning" id="segment-warning" hidden>This link looks like one small piece of the video (<b>.ts</b> or <b>.m4s</b>), so you would only get a few seconds. Copy the <b>master</b> or <b>.m3u8</b> request instead.</p>
                         <pre class="cmd" id="command" tabindex="0" aria-label="yt-dlp command"></pre>
+                        <p class="note" id="audio-note" role="status" hidden></p>
                     </section>
 
                     <section class="panel settings">
@@ -939,6 +945,8 @@
             let commandText = "";
             let listCommandText = "";
             let qualityCheckId = 0;
+            let separateAudio = false;
+            let copied = false; // Whether the command for this link was copied
             let inTransition = false;
 
             /* ---------- Motion ---------- */
@@ -1245,12 +1253,41 @@
                 return /^(https?:\/\/|[\w-]+(\.[\w-]+)+([:/?]|$))/i.test(result.url) ? result : null;
             }
 
+            // Accepts a cURL command or a plain link, and explains why anything else won't work
+            function readPaste(text) {
+                const input = text.trim().replace(/^\$\s+/, "");
+                if (/^curl(\.exe)?\s/i.test(input)) {
+                    const parsed = parseCurl(input);
+                    return parsed ? { request: parsed } : { error: "This cURL command has no link in it. Copy the whole command." };
+                }
+                if (/^https?:\/\/[^\s/]+\S*$/i.test(input)) {
+                    return { request: { url: input, headers: [], cookie: "", userAgent: "", referer: "", total: 0, isLink: true } };
+                }
+                if (/^(\S*\/)?yt-dlp(\.exe)?\s/i.test(input)) {
+                    return { error: "This is already a yt-dlp command. Run it in your terminal.", isCommand: true };
+                }
+                const other = [
+                    [/^(\$session\s*=|Invoke-WebRequest\b)/i, "a PowerShell command"],
+                    [/^(await\s+)?fetch\(/i, "a fetch command"],
+                    [/^wget\s/i, "a wget command"],
+                ].find(([pattern]) => pattern.test(input));
+                if (other) return { error: `This is ${other[1]}. Choose Copy as cURL instead.`, isCommand: true };
+                return { error: "This isn't a cURL command or a link." };
+            }
+
             function isBloatHeader(name) {
                 return (
                     name.startsWith("sec-ch-") ||
                     name.startsWith("sec-fetch-") ||
                     ["priority", "accept-encoding", "content-length", "connection", "host", "upgrade-insecure-requests", "dnt"].includes(name)
                 );
+            }
+
+            // A name ffmpeg can use too, so without yt-dlp fields such as %(resolution)s
+            function plainFilename(name, url) {
+                const plain = (value) => sanitizeFilename(value.replace(/\s*\[?%\([^)]*\)\w\]?/g, ""));
+                const chosen = plain(name) || plain((isGenericStreamName(url) || "").replace(/\.[^.]*$/, "")) || "video";
+                return chosen.startsWith("-") ? `./${chosen}` : chosen;
             }
 
             // Returns each command as [flag, value] pairs
@@ -1274,13 +1311,26 @@
                     kept++;
                 }
 
-                const command = [["yt-dlp"]];
+                // Without this, yt-dlp skips missing pieces and saves a broken video
+                const command = [["yt-dlp"], ["--abort-on-unavailable-fragments"]];
                 if (options.fast) command.push(["-N", "8"]);
-                if (options.remux) command.push(["--remux-video", "mp4"]);
+                if (options.remux || options.separateAudio) command.push(["--remux-video", "mp4"]);
                 if (options.quality) command.push(["-S", `'res:${options.quality}'`]);
                 command.push(...sent);
-                command.push(["-o", quote(`${sanitizeFilename(options.name) || "%(title)s"}.%(ext)s`)]);
-                command.push(["", quote(source.url)]);
+                if (options.separateAudio) {
+                    // yt-dlp can't merge these itself, so download both files, then join them
+                    const name = plainFilename(options.name, source.url);
+                    const [video, audio] = ["video", "audio"].map((track) => quote(`${name}.${track}.mp4`));
+                    command.push(["-f", "'bv*,ba'"]);
+                    command.push(["-o", quote(`${name}.%(vcodec&audio|video)s.%(ext)s`)]);
+                    command.push(["", quote(source.url)]);
+                    command.push(["&& ffmpeg"], ["-i", video], ["-i", audio], ["-map", "0:v"], ["-map", "1:a"], ["-c", "copy"]);
+                    command.push(["", quote(`${name}.${options.remux ? "mp4" : "mkv"}`)]);
+                    command.push(["&& rm", `${video} ${audio}`]);
+                } else {
+                    command.push(["-o", quote(`${sanitizeFilename(options.name) || "%(title)s"}.%(ext)s`)]);
+                    command.push(["", quote(source.url)]);
+                }
                 return { command, list: [["yt-dlp"], ["-F"], ...sent, ["", quote(source.url)]], kept };
             }
 
@@ -1360,6 +1410,63 @@
                     }
                 });
                 return [...byResolution.values()].sort((a, b) => b.res - a.res);
+            }
+
+            // The links of a "master" playlist, including ones without a resolution
+            function streamUrls(text, baseUrl) {
+                const urls = [...text.matchAll(/^#EXT-X-STREAM-INF:.*\r?\n(?:#.*\r?\n|\s*\n)*([^#\s].*)$/gm)].map((m) => new URL(m[1].trim(), baseUrl).href);
+                return [...new Set(urls)];
+            }
+
+            // Without CODECS, yt-dlp assumes the video already has sound and leaves out the separate audio
+            function hasUnlistedAudio(text) {
+                const groups = [...text.matchAll(/^#EXT-X-MEDIA:.*$/gm)]
+                    .map(([line]) => line)
+                    .filter((line) => /[:,]TYPE=AUDIO\b/.test(line) && /[:,]URI="/.test(line))
+                    .map((line) => line.match(/[:,]GROUP-ID="([^"]*)"/)?.[1]);
+                return [...text.matchAll(/^#EXT-X-STREAM-INF:.*$/gm)].some(
+                    ([line]) => !/[:,]CODECS="/.test(line) && groups.includes(line.match(/[:,]AUDIO="([^"]*)"/)?.[1] ?? null),
+                );
+            }
+
+            // Reads the start of one piece: true when it is gone or empty, null when the site won't say
+            async function isPieceMissing(url) {
+                const controller = new AbortController();
+                const timer = setTimeout(() => controller.abort(), 10000);
+                try {
+                    const response = await fetch(url, { credentials: "omit", signal: controller.signal });
+                    if (response.status === 404 || response.status === 410) return true;
+                    if (!response.ok) return null;
+                    const reader = response.body.getReader();
+                    let size = 0;
+                    // Some hosts replace removed pieces with a blank image of under 100 bytes
+                    while (size < 1000) {
+                        const { done, value } = await reader.read();
+                        if (done) return true;
+                        size += value.length;
+                    }
+                    return false;
+                } catch (_) {
+                    return null;
+                } finally {
+                    clearTimeout(timer);
+                    controller.abort();
+                }
+            }
+
+            // Checks up to 12 pieces spread over the whole video
+            async function checkPieces(playlist, checkId) {
+                if (!playlistDuration(playlist.text)) return;
+                const pieces = playlist.text.split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !line.startsWith("#"));
+                const count = Math.min(12, pieces.length);
+                const picks = Array.from({ length: count }, (_, i) => pieces[Math.round((i * (pieces.length - 1)) / Math.max(1, count - 1))]);
+                const results = await Promise.all([...new Set(picks)].map((piece) => isPieceMissing(new URL(piece, playlist.url).href)));
+                if (checkId !== qualityCheckId) return;
+                const missing = results.filter((result) => result === true).length;
+                const checked = results.filter((result) => result !== null).length;
+                if (missing) {
+                    showWarning("broken-warning", `Don't download this one: ${missing} of the ${checked} pieces checked are missing, so the video would be broken. Look for another copy.`);
+                }
             }
 
             // Returns 0 when the length is unknown, such as for a live stream
@@ -1468,6 +1575,8 @@
             async function checkQualities() {
                 const checkId = ++qualityCheckId;
                 const { url } = request;
+                separateAudio = false;
+                showWarning("broken-warning", "");
                 if (!/^https?:\/\//i.test(url) || isSegmentChunkUrl(url)) {
                     showQualities(DEFAULT_QUALITIES);
                     return;
@@ -1479,25 +1588,36 @@
                     const playlist = await fetchPlaylist(url);
                     const variants = parseVariants(playlist.text, playlist.url);
                     const isMaster = playlist.text.includes("#EXT-X-STREAM-INF:");
+                    const streams = streamUrls(playlist.text, playlist.url);
+                    let media = isMaster ? null : playlist; // The playlist that lists the pieces
                     let duration = 0;
                     let single = null;
                     if (!isMaster) {
                         duration = playlistDuration(playlist.text);
                         single = (await findInMaster(playlist.url)) || (await probeVideoSize(playlist.url));
-                    } else if (variants.length) {
+                    } else if (streams.length) {
                         try {
-                            duration = playlistDuration((await fetchPlaylist(variants[0].url)).text);
+                            media = await fetchPlaylist(variants[0]?.url || streams[0]);
+                            duration = playlistDuration(media.text);
                         } catch (_) {
                             // Length and size are extras; the qualities are still usable
                         }
+                        if (!variants.length && streams.length === 1) single = await probeVideoSize(playlist.url);
                     }
                     if (checkId !== qualityCheckId) return;
+                    separateAudio = isMaster && hasUnlistedAudio(playlist.text);
+                    if (media) checkPieces(media, checkId);
 
                     const length = duration ? `Length ${formatDuration(duration)}` : "";
                     if (!isMaster) {
                         showQualities([single ? describeVariant(single, duration, "") : { value: "", label: "Resolution unknown" }], {
                             length,
                             note: "This link has only one quality. To choose another, copy the master request instead.",
+                        });
+                    } else if (!variants.length && streams.length === 1) {
+                        showQualities([single ? describeVariant(single, duration, "") : { value: "", label: "Resolution unknown" }], {
+                            length,
+                            note: "This link has only one quality.",
                         });
                     } else if (!variants.length) {
                         showQualities(DEFAULT_QUALITIES, {
@@ -1533,25 +1653,35 @@
                     cookies: $("include-cookies").checked,
                     impersonate: $("impersonate-chrome").checked,
                     quality,
+                    separateAudio,
                     name: nameInput.value.trim(),
                 });
                 const text = joinCommand(built.command);
                 if (text !== commandText) {
                     commandText = text;
-                    resize($("out"), () => showCommand($("command"), built.command));
+                    resize($("out"), () => {
+                        showCommand($("command"), built.command);
+                        $("audio-note").hidden = !separateAudio;
+                        $("audio-note").textContent = separateAudio
+                            ? `This video's sound is a separate file, so the command downloads both and joins them with ffmpeg.${copied ? " Copy it again, because the one you copied has no sound." : ""}`
+                            : "";
+                    });
                 }
                 listCommandText = joinCommand(built.list);
                 showCommand($("list-command"), built.list);
 
                 const { cookie, total, url } = request;
                 const cookieNote = cookie && !$("include-cookies").checked ? ", cookies left out" : "";
-                $("summary-headers").textContent = `${built.kept} of ${total} headers kept${cookieNote}`;
-                $("cookie-state").textContent = cookie ? "Found in your cURL." : "None in your cURL.";
+                $("summary-headers").textContent = request.isLink
+                    ? "Link only. If you get a 403, use Copy as cURL."
+                    : `${built.kept} of ${total} headers kept${cookieNote}`;
+                $("cookie-state").textContent = cookie ? "Found in your cURL." : request.isLink ? "A link has none." : "None in your cURL.";
 
                 // Filename help always takes one line, so typing never moves the page
-                const name = sanitizeFilename(nameInput.value);
+                const typed = sanitizeFilename(nameInput.value);
+                const name = typed && separateAudio ? plainFilename(typed, url) : typed;
                 const generic = isGenericStreamName(url);
-                const ext = $("remux-mp4").checked ? "mp4" : "...";
+                const ext = $("remux-mp4").checked ? "mp4" : separateAudio ? "mkv" : "...";
                 $("name-hint").textContent = name
                     ? `Saves as ${name}.${ext}`
                     : generic
@@ -1582,6 +1712,15 @@
                 );
             }
 
+            function showWarning(id, text) {
+                const element = $(id);
+                if (element.textContent === text) return;
+                resize($("out"), () => {
+                    element.textContent = text;
+                    element.hidden = !text;
+                });
+            }
+
             function setStartNote(text, isError = false) {
                 $("start-note").textContent = text;
                 $("start-note").classList.toggle("error", isError);
@@ -1594,20 +1733,20 @@
             }
 
             function convert() {
-                const parsed = parseCurl(curlInput.value);
+                const { request: parsed, error } = readPaste(curlInput.value);
                 updateConvertButton();
                 if (!parsed) {
-                    const message = "No link found. Paste the whole command, starting with curl.";
-                    if (root.dataset.view === "done") showStart();
-                    setStartNote(message, true);
+                    setStartNote(error, true);
                     curlInput.focus();
                     return;
                 }
                 const isNewLink = !request || request.url !== parsed.url;
                 request = parsed;
+                copied = copied && !isNewLink;
                 const show = () => {
                     root.dataset.view = "done";
                     setStartNote(START_NOTE);
+                    showWarning("paste-warning", "");
                     $("summary-link").textContent = describeLink(parsed.url);
                     $("summary-link").title = parsed.url;
                     $("segment-warning").hidden = !isSegmentChunkUrl(parsed.url);
@@ -1639,6 +1778,8 @@
                     request = null;
                     quality = "";
                     commandText = "";
+                    separateAudio = false;
+                    copied = false;
                     curlInput.value = "";
                     nameInput.value = "";
                     root.dataset.view = "start";
@@ -1650,6 +1791,12 @@
             }
 
             function load(text) {
+                const { error } = readPaste(text);
+                // A wrong paste never replaces the command already on the page
+                if (error && root.dataset.view === "done") {
+                    showWarning("paste-warning", `${error} Nothing was changed.`);
+                    return;
+                }
                 curlInput.value = text;
                 nameInput.value = "";
                 convert();
@@ -1689,14 +1836,16 @@
             document.querySelectorAll("[data-copy]").forEach((button) => {
                 let timer;
                 button.addEventListener("click", async () => {
-                    const copied = await copyText(button.dataset.copy === "command" ? commandText : listCommandText);
+                    const isCommand = button.dataset.copy === "command";
+                    const success = await copyText(isCommand ? commandText : listCommandText);
+                    if (success && isCommand) copied = true;
                     $("live").textContent = "";
-                    if (copied) {
+                    if (success) {
                         button.classList.add("swapped");
                         clearTimeout(timer);
                         timer = setTimeout(() => button.classList.remove("swapped"), 1600);
                     }
-                    setTimeout(() => ($("live").textContent = copied ? "Copied" : "Copy failed. Select the command and copy it."), 50);
+                    setTimeout(() => ($("live").textContent = success ? "Copied" : "Copy failed. Select the command and copy it."), 50);
                 });
             });
 
@@ -1746,14 +1895,15 @@
                 }
             });
 
-            // Pasting a command works anywhere on the page; other text can still go in the filename
+            // Pasting a command or link works anywhere on the page; other text can still go in the filename
             document.addEventListener("paste", (e) => {
                 if ($("picker").open) return;
                 const text = e.clipboardData?.getData("text/plain") || "";
-                if (e.target === nameInput && !/^\s*curl(\.exe)?\s/i.test(text)) return;
+                const pasted = readPaste(text);
+                if (e.target === nameInput && !pasted.request && !pasted.isCommand) return;
                 if (e.target === curlInput) {
                     // Pasting a bit of text while editing should not leave the editor
-                    if (/^\s*curl|https?:\/\//i.test(text)) setTimeout(convert);
+                    if (pasted.request || pasted.isCommand) setTimeout(convert);
                     return;
                 }
                 if (!text.trim()) return;

@@ -23,6 +23,7 @@ To bypass this, you typically copy the network request from your browser's Devel
 ## ✨ Features
 
 - **Instant Parsing**: Paste anywhere on the page, or use **Paste from clipboard**, and the command is ready. Press `Enter` right after pasting to copy it.
+- **Paste Checks**: Accepts a cURL command or a plain link. Anything else, such as a PowerShell or yt-dlp command, gets a short explanation and never replaces the command already on the page.
 - **Themes**: 22 color themes from [Omarchy](https://omarchy.org/). Press `T`, browse with the arrow keys, and press `Enter`. Your choice is remembered.
 - **Fits Every Screen**: Two columns on a full desktop, one on half a screen, and a fixed copy button on phones.
 - **Pasted cURL Summary**: Shows the file, host, and how many headers were kept instead of the full cURL. Click **Edit** to see or change it.
@@ -32,6 +33,8 @@ To bypass this, you typically copy the network request from your browser's Devel
 - **Fast Concurrent Downloads**: Includes a `-N 8` (`--concurrent-fragments 8`) option to download HLS/DASH fragments in parallel, boosting download speeds by up to 5x–10x.
 - **Header Translation & Bloat Sanitization**: Maps essential headers (`-H`) into `--add-header`, while stripping browser clutter (`sec-ch-*`, `sec-fetch-*`, `priority`, `accept-encoding`).
 - **Segment Chunk Warning**: Detects if you accidentally copied an individual stream chunk (`.ts` / `.m4s`) instead of the master manifest (`.m3u8` / `.mpd`).
+- **No Broken Videos**: Every command uses `--abort-on-unavailable-fragments`, so yt-dlp stops when a piece can't be downloaded instead of skipping it. The page also checks up to 12 pieces when you paste and warns you if any are missing or empty, when the site allows it.
+- **Separate Audio**: Some playlists keep the sound in a separate file without saying so, and yt-dlp then saves a silent video. The page detects this and gives you a command that downloads both and joins them with `ffmpeg`.
 - **Remux to MP4**: `--remux-video mp4` toggle (enabled by default) to ensure video and audio streams are packaged cleanly into a standard MP4 file.
 - **User-Agent Extraction**: Identifies `user-agent` and isolates it into `--user-agent '<UA>'`.
 - **Browser Impersonation**: Optional `--impersonate chrome` toggle (off by default) for servers that return `403 Forbidden` based on TLS fingerprinting. Replaces `--user-agent` and requires `curl_cffi` (`pip install "yt-dlp[default,curl-cffi]"`).
@@ -39,7 +42,7 @@ To bypass this, you typically copy the network request from your browser's Devel
 - **Optional Cookies**: Choose whether to include or exclude browser cookies (`-b` / `cookie:`) with a simple checkbox toggle.
 - **1-Click Reset**: **Clear** (or press `Esc`) resets everything, ready for the next video.
 - **1-Click Copy**: Copy the generated terminal command with one click.
-- **100% Client-Side & Private**: Runs entirely in the browser. Your cURL command, headers, and cookies are never sent anywhere. The only request made with your data is the quality check, which runs when you paste and fetches the playlist URL directly from the video server, without your copied headers or cookies.
+- **100% Client-Side & Private**: Runs entirely in the browser. Your cURL command, headers, and cookies are never sent anywhere. The only requests made with your data are the quality and missing-piece checks, which run when you paste. They fetch the playlist and the start of a few video pieces directly from the servers that host them, without your copied headers or cookies.
 
 ---
 
@@ -61,7 +64,7 @@ To bypass this, you typically copy the network request from your browser's Devel
    - Click **Copy command**, or press `Enter` right after pasting.
    - Paste and run the command in your terminal:
      ```bash
-     yt-dlp --add-header '...' --user-agent '...' -o '%(title)s.%(ext)s' 'https://...'
+     yt-dlp --abort-on-unavailable-fragments --add-header '...' --user-agent '...' -o '%(title)s.%(ext)s' 'https://...'
      ```
 
 ---
