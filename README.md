@@ -31,6 +31,7 @@ To bypass this, you typically copy the network request from your browser's Devel
 - **Segment Chunk Warning**: Detects if you accidentally copied an individual stream chunk (`.ts` / `.m4s`) instead of the master manifest (`.m3u8` / `.mpd`).
 - **Remux to MP4**: `--remux-video mp4` toggle (enabled by default) to ensure video and audio streams are packaged cleanly into a standard MP4 file.
 - **User-Agent Extraction**: Identifies `user-agent` and isolates it into `--user-agent "<UA>"`.
+- **Browser Impersonation**: Optional `--impersonate chrome` toggle (off by default) for servers that return `403 Forbidden` based on TLS fingerprinting. Replaces `--user-agent` and requires `curl_cffi` (`pip install "yt-dlp[default,curl-cffi]"`).
 - **Optional Cookies**: Choose whether to include or exclude browser cookies (`-b` / `cookie:`) with a simple checkbox toggle.
 - **1-Click Reset**: "Clear All" button (or press `Esc`) resets all inputs, output, and warnings, auto-focusing the input box ready for the next video.
 - **1-Click Copy**: Copy the generated terminal command with one click.

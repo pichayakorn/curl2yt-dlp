@@ -132,6 +132,21 @@
                             Include Cookies (<code class="text-xs bg-gray-100 text-gray-800 px-1 py-0.5 rounded font-mono">cookie:...</code>)
                         </label>
                     </div>
+
+                    <div class="flex items-center">
+                        <input
+                            id="impersonate-chrome"
+                            type="checkbox"
+                            class="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                        />
+                        <label
+                            for="impersonate-chrome"
+                            title="Try this on 403 errors. Replaces --user-agent and requires curl_cffi."
+                            class="ml-2 block text-sm font-medium text-gray-700"
+                        >
+                            Impersonate Chrome (<code class="text-xs bg-gray-100 text-gray-800 px-1 py-0.5 rounded font-mono">--impersonate chrome</code>, needs <code class="text-xs bg-gray-100 text-gray-800 px-1 py-0.5 rounded font-mono">curl_cffi</code>)
+                        </label>
+                    </div>
                 </div>
 
                 <div class="mt-5 pt-4 border-t border-gray-200">
@@ -260,6 +275,7 @@
             const fastDownload = document.getElementById("fast-download");
             const cleanHeaders = document.getElementById("clean-headers");
             const remuxMp4 = document.getElementById("remux-mp4");
+            const impersonateChrome = document.getElementById("impersonate-chrome");
             const segmentWarning = document.getElementById("segment-warning");
 
             const genericTitleWarning = document.getElementById("generic-title-warning");
@@ -724,7 +740,10 @@
                     cmdParts.push(headers.join(" "));
                 }
 
-                if (userAgent) {
+                if (impersonateChrome.checked) {
+                    // Skip --user-agent: a mismatched UA would undermine the impersonated fingerprint
+                    cmdParts.push("--impersonate chrome");
+                } else if (userAgent) {
                     cmdParts.push(`--user-agent "${userAgent.replace(/"/g, '\\"')}"`);
                 }
 
@@ -777,6 +796,7 @@
             fastDownload.addEventListener("change", convertCurlToYtDlp);
             cleanHeaders.addEventListener("change", convertCurlToYtDlp);
             remuxMp4.addEventListener("change", convertCurlToYtDlp);
+            impersonateChrome.addEventListener("change", convertCurlToYtDlp);
             customFilenameInput.addEventListener("input", convertCurlToYtDlp);
             customFilenameInput.addEventListener("blur", () => {
                 const cleaned = sanitizeFilename(customFilenameInput.value);
