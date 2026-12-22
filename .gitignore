@@ -1,0 +1,4 @@
+# Impeccable (local design tooling): npx impeccable install
+.claude/skills/impeccable/
+.claude/agents/impeccable-*.md
+.impeccable/
