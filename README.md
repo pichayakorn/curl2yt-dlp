@@ -32,10 +32,11 @@ To bypass this, you typically copy the network request from your browser's Devel
 - **Remux to MP4**: `--remux-video mp4` toggle (enabled by default) to ensure video and audio streams are packaged cleanly into a standard MP4 file.
 - **User-Agent Extraction**: Identifies `user-agent` and isolates it into `--user-agent "<UA>"`.
 - **Browser Impersonation**: Optional `--impersonate chrome` toggle (off by default) for servers that return `403 Forbidden` based on TLS fingerprinting. Replaces `--user-agent` and requires `curl_cffi` (`pip install "yt-dlp[default,curl-cffi]"`).
+- **Quality Selection**: Downloads the best quality by default, or pick a lower limit (`-S 'res:720'`). When you paste a cURL command, the page reads the HLS playlist to list its real resolutions, length, and estimated sizes (**Check available qualities** runs it again). For a single-quality link, it shows that quality's resolution when it can be found. If the site blocks browser access, you get a ready-to-run `yt-dlp -F` command instead.
 - **Optional Cookies**: Choose whether to include or exclude browser cookies (`-b` / `cookie:`) with a simple checkbox toggle.
 - **1-Click Reset**: "Clear All" button (or press `Esc`) resets all inputs, output, and warnings, auto-focusing the input box ready for the next video.
 - **1-Click Copy**: Copy the generated terminal command with one click.
-- **100% Client-Side & Private**: Runs entirely in the browser. No requests, headers, or sensitive cookie data are ever transmitted to any external server.
+- **100% Client-Side & Private**: Runs entirely in the browser. Your cURL command, headers, and cookies are never sent anywhere. The only request made with your data is the quality check, which runs when you paste and fetches the playlist URL directly from the video server, without your copied headers or cookies.
 
 ---
 
@@ -50,6 +51,7 @@ To bypass this, you typically copy the network request from your browser's Devel
 2. **Convert**:
    - Paste the copied cURL command into the input box.
    - *(Optional)* Check **Include Cookies** if authentication cookies are required.
+   - *(Optional)* Choose a **Quality**. The options for this video load automatically when the site allows it.
    - *(Optional)* Provide a custom filename in the **Custom Output Filename** field.
 
 3. **Run**:
@@ -79,6 +81,8 @@ python3 -m http.server 8080
 npx serve .
 ```
 Then navigate to `http://localhost:8080`.
+
+> **Note:** Some video servers only accept requests from `https://` pages, so the quality check may fail for them on `http://localhost` or a local file, but work on a copy hosted over HTTPS. Everything else works locally.
 
 ---
 

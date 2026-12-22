@@ -79,7 +79,7 @@
                             id="fast-download"
                             type="checkbox"
                             checked
-                            class="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                            class="h-4 w-4 shrink-0 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
                         />
                         <label
                             for="fast-download"
@@ -94,7 +94,7 @@
                             id="clean-headers"
                             type="checkbox"
                             checked
-                            class="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                            class="h-4 w-4 shrink-0 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
                         />
                         <label
                             for="clean-headers"
@@ -109,7 +109,7 @@
                             id="remux-mp4"
                             type="checkbox"
                             checked
-                            class="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                            class="h-4 w-4 shrink-0 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
                         />
                         <label
                             for="remux-mp4"
@@ -123,7 +123,7 @@
                         <input
                             id="include-cookies"
                             type="checkbox"
-                            class="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                            class="h-4 w-4 shrink-0 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
                         />
                         <label
                             for="include-cookies"
@@ -137,7 +137,7 @@
                         <input
                             id="impersonate-chrome"
                             type="checkbox"
-                            class="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                            class="h-4 w-4 shrink-0 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
                         />
                         <label
                             for="impersonate-chrome"
@@ -146,6 +146,42 @@
                         >
                             Impersonate Chrome (<code class="text-xs bg-gray-100 text-gray-800 px-1 py-0.5 rounded font-mono">--impersonate chrome</code>, needs <code class="text-xs bg-gray-100 text-gray-800 px-1 py-0.5 rounded font-mono">curl_cffi</code>)
                         </label>
+                    </div>
+                </div>
+
+                <div class="mt-5 pt-4 border-t border-gray-200">
+                    <label
+                        for="quality-select"
+                        class="block text-sm font-semibold text-gray-700 mb-1"
+                    >
+                        Quality
+                    </label>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <select
+                            id="quality-select"
+                            class="code-input w-full p-2.5 rounded-lg focus:ring-blue-500 focus:border-blue-500 text-sm"
+                        ></select>
+                        <button
+                            id="check-quality-btn"
+                            type="button"
+                            onclick="checkQualities()"
+                            disabled
+                            title="Reads the playlist from the video server to list its qualities, length and estimated size"
+                            class="shrink-0 text-sm bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded-lg shadow-md transition duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                            Check available qualities
+                        </button>
+                    </div>
+                    <p id="quality-status" role="status" class="hidden mt-2 text-xs text-gray-600"></p>
+                    <div id="quality-fallback" class="hidden mt-2 flex items-start gap-2">
+                        <code id="list-formats-command" class="block flex-1 min-w-0 break-all text-xs bg-gray-100 text-gray-800 p-2 rounded font-mono select-all"></code>
+                        <button
+                            type="button"
+                            onclick="copyToClipboard('list-formats-command')"
+                            class="shrink-0 px-2 py-1 text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 rounded border border-gray-300 transition"
+                        >
+                            Copy
+                        </button>
                     </div>
                 </div>
 
@@ -249,9 +285,7 @@
                 <div
                     id="ytdlp-output"
                     class="code-box font-mono text-sm select-all"
-                >
-                    The generated command will appear here after conversion.
-                </div>
+                >The generated command will appear here after conversion.</div>
             </div>
 
             <div
@@ -278,11 +312,239 @@
             const impersonateChrome = document.getElementById("impersonate-chrome");
             const segmentWarning = document.getElementById("segment-warning");
 
+            const qualitySelect = document.getElementById("quality-select");
+            const checkQualityBtn = document.getElementById("check-quality-btn");
+            const qualityStatus = document.getElementById("quality-status");
+            const qualityFallback = document.getElementById("quality-fallback");
+            const listFormatsCommand = document.getElementById("list-formats-command");
+
             const genericTitleWarning = document.getElementById("generic-title-warning");
             const genericStreamFilename = document.getElementById("generic-stream-filename");
             const genericFallbackName = document.getElementById("generic-fallback-name");
             const titleSuggestionContainer = document.getElementById("title-suggestion-container");
             const suggestedTitleText = document.getElementById("suggested-title-text");
+
+            // Values are yt-dlp "res" limits, which apply to the shorter side of the video.
+            const DEFAULT_QUALITIES = [
+                ["", "Best available"],
+                ["1080", "Up to 1080p"],
+                ["720", "Up to 720p"],
+                ["480", "Up to 480p"],
+                ["360", "Up to 360p"],
+            ];
+            let currentStreamUrl = null;
+            let qualityCheckId = 0;
+
+            function setQualityOptions(options) {
+                qualitySelect.replaceChildren(
+                    ...options.map(([value, label]) => new Option(label, value)),
+                );
+            }
+
+            function setQualityStatus(text, showFallback = false) {
+                qualityStatus.textContent = text;
+                qualityStatus.classList.toggle("hidden", !text);
+                qualityFallback.classList.toggle("hidden", !showFallback);
+            }
+
+            function setStreamUrl(url) {
+                if (url === currentStreamUrl) return;
+                currentStreamUrl = url;
+                qualityCheckId++; // Ignore any check still running for the previous URL
+
+                // Detected qualities only apply to the URL they came from
+                const previous = qualitySelect.value;
+                setQualityOptions(DEFAULT_QUALITIES);
+                qualitySelect.value = DEFAULT_QUALITIES.some(([v]) => v === previous) ? previous : "";
+                setQualityStatus("");
+                checkQualityBtn.disabled = !/^https?:\/\//i.test(url || "");
+            }
+
+            async function fetchPlaylist(url) {
+                const controller = new AbortController();
+                const timer = setTimeout(() => controller.abort(), 15000);
+                try {
+                    const response = await fetch(url, {
+                        credentials: "omit",
+                        signal: controller.signal,
+                    });
+                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+                    // Read in chunks so a direct video link is not downloaded in full
+                    const reader = response.body.getReader();
+                    const decoder = new TextDecoder();
+                    let text = "";
+                    while (true) {
+                        const { done, value } = await reader.read();
+                        if (done) break;
+                        text += decoder.decode(value, { stream: true });
+                        if (text.length > 5000000) throw new Error("Response too large");
+                        if (text.length >= 7 && !text.startsWith("#EXTM3U")) break;
+                    }
+                    if (!text.startsWith("#EXTM3U")) {
+                        const error = new Error("Not an HLS playlist");
+                        error.notHls = true;
+                        throw error;
+                    }
+                    return { text, url: response.url || url };
+                } finally {
+                    clearTimeout(timer);
+                    controller.abort();
+                }
+            }
+
+            function parseVariants(text, baseUrl) {
+                const lines = text.split(/\r?\n/).map((line) => line.trim());
+                const byResolution = new Map();
+                lines.forEach((line, i) => {
+                    if (!line.startsWith("#EXT-X-STREAM-INF:")) return;
+                    const size = line.match(/[:,]RESOLUTION=(\d+)x(\d+)/);
+                    const uri = lines.slice(i + 1).find((l) => l && !l.startsWith("#"));
+                    if (!size || !uri) return;
+
+                    const bandwidth = line.match(/[:,]AVERAGE-BANDWIDTH=(\d+)/) || line.match(/[:,]BANDWIDTH=(\d+)/);
+                    const fps = line.match(/[:,]FRAME-RATE=([\d.]+)/);
+                    const variant = {
+                        width: Number(size[1]),
+                        height: Number(size[2]),
+                        res: Math.min(Number(size[1]), Number(size[2])),
+                        bandwidth: bandwidth ? Number(bandwidth[1]) : 0,
+                        fps: fps ? Math.round(Number(fps[1])) : 0,
+                        url: new URL(uri, baseUrl).href,
+                    };
+                    // yt-dlp picks the best match for a given "res", so list each only once
+                    const existing = byResolution.get(variant.res);
+                    if (!existing || variant.bandwidth > existing.bandwidth) {
+                        byResolution.set(variant.res, variant);
+                    }
+                });
+                return [...byResolution.values()].sort((a, b) => b.res - a.res);
+            }
+
+            // Returns 0 when the length is unknown, such as for a live stream
+            function playlistDuration(text) {
+                if (!text.includes("#EXT-X-ENDLIST")) return 0;
+                return [...text.matchAll(/^#EXTINF:([\d.]+)/gm)].reduce((sum, m) => sum + Number(m[1]), 0);
+            }
+
+            function formatDuration(seconds) {
+                const total = Math.round(seconds);
+                const h = Math.floor(total / 3600);
+                const m = Math.floor((total % 3600) / 60);
+                const sec = String(total % 60).padStart(2, "0");
+                return h ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
+            }
+
+            function formatSize(bytes) {
+                const mib = bytes / 1048576;
+                return mib >= 1024 ? `${(mib / 1024).toFixed(2)} GiB` : `${Math.max(1, Math.round(mib))} MiB`;
+            }
+
+            function describeVariant(variant, duration) {
+                const parts = [`${variant.width}x${variant.height}`];
+                if (variant.fps) parts.push(`${variant.fps} fps`);
+                if (variant.bandwidth && duration) {
+                    parts.push(`~${formatSize((variant.bandwidth * duration) / 8)}`);
+                } else if (variant.bandwidth) {
+                    parts.push(`${Math.round(variant.bandwidth / 1000)} kbps`);
+                }
+                return parts.join(" · ");
+            }
+
+            // Looks for the current playlist in a "master" playlist in the same folder
+            async function findInMaster(url) {
+                const target = new URL(url);
+                const master = new URL(url);
+                master.pathname = target.pathname.replace(/[^/]+?(\.[^./]+)?$/, "master$1");
+                if (master.pathname === target.pathname) return null;
+                try {
+                    const playlist = await fetchPlaylist(master.href);
+                    const variants = parseVariants(playlist.text, playlist.url);
+                    return variants.find((v) => new URL(v.url).pathname === target.pathname) || null;
+                } catch (_) {
+                    return null;
+                }
+            }
+
+            // Reads the size from the video itself, in browsers that can play HLS natively
+            function probeVideoSize(url) {
+                return new Promise((resolve) => {
+                    const video = document.createElement("video");
+                    if (!video.canPlayType("application/vnd.apple.mpegurl")) return resolve(null);
+                    const finish = () => {
+                        clearTimeout(timer);
+                        const { videoWidth: width, videoHeight: height } = video;
+                        video.onloadedmetadata = video.onerror = null;
+                        video.removeAttribute("src");
+                        video.load();
+                        resolve(width && height ? { width, height } : null);
+                    };
+                    const timer = setTimeout(finish, 10000);
+                    video.onloadedmetadata = video.onerror = finish;
+                    video.muted = true;
+                    video.preload = "metadata";
+                    video.src = url;
+                });
+            }
+
+            async function checkQualities() {
+                if (!currentStreamUrl) return;
+                const checkId = ++qualityCheckId;
+                checkQualityBtn.disabled = true;
+                setQualityStatus("Checking...");
+
+                try {
+                    const playlist = await fetchPlaylist(currentStreamUrl);
+                    const variants = parseVariants(playlist.text, playlist.url);
+                    const isMaster = playlist.text.includes("#EXT-X-STREAM-INF:");
+                    let duration = 0;
+                    let single = null;
+                    if (!isMaster) {
+                        duration = playlistDuration(playlist.text);
+                        single = (await findInMaster(playlist.url)) || (await probeVideoSize(playlist.url));
+                    } else if (variants.length) {
+                        try {
+                            duration = playlistDuration((await fetchPlaylist(variants[0].url)).text);
+                        } catch (_) {
+                            // Length and size are extras; the qualities are still usable
+                        }
+                    }
+                    if (checkId !== qualityCheckId) return;
+
+                    const length = duration ? ` Length: ${formatDuration(duration)}.` : "";
+                    if (!isMaster) {
+                        setQualityOptions([["", single ? describeVariant(single, duration) : "Only one quality (resolution unknown)"]]);
+                        setQualityStatus(`This link has only one quality.${length} To choose another, copy the master playlist request instead.`);
+                        convertCurlToYtDlp();
+                    } else if (!variants.length) {
+                        setQualityStatus("This playlist does not list any resolutions. Run this to see what is available:", true);
+                    } else {
+                        const previous = qualitySelect.value;
+                        setQualityOptions([
+                            ["", describeVariant(variants[0], duration)],
+                            ...variants.slice(1).map((v) => [String(v.res), describeVariant(v, duration)]),
+                        ]);
+                        // Keep an earlier limit by selecting what yt-dlp would pick for it
+                        if (previous) {
+                            const index = variants.findIndex((v) => v.res <= Number(previous));
+                            qualitySelect.selectedIndex = index === -1 ? variants.length - 1 : index;
+                        }
+                        const count = variants.length === 1 ? "1 quality" : `${variants.length} qualities`;
+                        setQualityStatus(`Found ${count}.${length}`);
+                        convertCurlToYtDlp();
+                    }
+                } catch (error) {
+                    if (checkId !== qualityCheckId) return;
+                    setQualityStatus(
+                        error.notHls
+                            ? "This link is not an HLS playlist, so its qualities can't be read here. Run this to list them:"
+                            : "The browser could not read this playlist (blocked by the site, or the link expired). The limits above still work, or run this to list the qualities:",
+                        true,
+                    );
+                } finally {
+                    if (checkId === qualityCheckId) checkQualityBtn.disabled = false;
+                }
+            }
 
             function sanitizeTitleString(str) {
                 return decodeURIComponent(str)
@@ -396,8 +658,10 @@
             function clearAll() {
                 curlInput.value = "";
                 customFilenameInput.value = "";
+                qualitySelect.value = "";
                 ytdlpOutput.textContent = "The generated command will appear here after conversion.";
                 copyButton.disabled = true;
+                setStreamUrl(null);
                 segmentWarning.classList.add("hidden");
                 genericTitleWarning.classList.add("hidden");
                 titleSuggestionContainer.classList.add("hidden");
@@ -525,6 +789,7 @@
                 if (!rawInput) {
                     ytdlpOutput.textContent = "Please paste a cURL command.";
                     copyButton.disabled = true;
+                    setStreamUrl(null);
                     segmentWarning.classList.add("hidden");
                     genericTitleWarning.classList.add("hidden");
                     titleSuggestionContainer.classList.add("hidden");
@@ -535,6 +800,7 @@
                 if (args.length === 0) {
                     ytdlpOutput.textContent = "Please paste a cURL command.";
                     copyButton.disabled = true;
+                    setStreamUrl(null);
                     segmentWarning.classList.add("hidden");
                     genericTitleWarning.classList.add("hidden");
                     titleSuggestionContainer.classList.add("hidden");
@@ -695,11 +961,14 @@
                     ytdlpOutput.innerHTML =
                         "<span class='text-red-400'>Error: Could not find a valid URL in the command.</span>";
                     copyButton.disabled = true;
+                    setStreamUrl(null);
                     segmentWarning.classList.add("hidden");
                     genericTitleWarning.classList.add("hidden");
                     titleSuggestionContainer.classList.add("hidden");
                     return;
                 }
+
+                setStreamUrl(url);
 
                 if (isSegmentChunkUrl(url)) {
                     segmentWarning.classList.remove("hidden");
@@ -736,20 +1005,26 @@
                     cmdParts.push("--remux-video mp4");
                 }
 
+                if (qualitySelect.value) {
+                    cmdParts.push(`-S 'res:${qualitySelect.value}'`);
+                }
+
+                const requestParts = [];
                 if (headers.length > 0) {
-                    cmdParts.push(headers.join(" "));
+                    requestParts.push(headers.join(" "));
                 }
 
                 if (impersonateChrome.checked) {
                     // Skip --user-agent: a mismatched UA would undermine the impersonated fingerprint
-                    cmdParts.push("--impersonate chrome");
+                    requestParts.push("--impersonate chrome");
                 } else if (userAgent) {
-                    cmdParts.push(`--user-agent "${userAgent.replace(/"/g, '\\"')}"`);
+                    requestParts.push(`--user-agent "${userAgent.replace(/"/g, '\\"')}"`);
                 }
 
                 if (cookieString && includeCookies.checked) {
-                    cmdParts.push(`--add-header 'cookie: ${escapeSingleQuote(cookieString)}'`);
+                    requestParts.push(`--add-header 'cookie: ${escapeSingleQuote(cookieString)}'`);
                 }
+                cmdParts.push(...requestParts);
 
                 const sanitizedCustom = sanitizeFilename(currentCustom);
                 const outputTemplate = sanitizedCustom
@@ -760,6 +1035,7 @@
                 cmdParts.push(`'${escapeSingleQuote(url)}'`);
 
                 ytdlpOutput.textContent = cmdParts.join(" ");
+                listFormatsCommand.textContent = ["yt-dlp -F", ...requestParts, `'${escapeSingleQuote(url)}'`].join(" ");
                 copyButton.disabled = false;
             }
 
@@ -782,9 +1058,14 @@
                 }
             }
 
+            setQualityOptions(DEFAULT_QUALITIES);
+
             curlInput.addEventListener("paste", () => {
                 setTimeout(() => {
                     convertCurlToYtDlp();
+                    if (!checkQualityBtn.disabled && !isSegmentChunkUrl(currentStreamUrl)) {
+                        checkQualities();
+                    }
                     if (!genericTitleWarning.classList.contains("hidden") && !customFilenameInput.value.trim()) {
                         customFilenameInput.focus();
                     }
@@ -797,6 +1078,7 @@
             cleanHeaders.addEventListener("change", convertCurlToYtDlp);
             remuxMp4.addEventListener("change", convertCurlToYtDlp);
             impersonateChrome.addEventListener("change", convertCurlToYtDlp);
+            qualitySelect.addEventListener("change", convertCurlToYtDlp);
             customFilenameInput.addEventListener("input", convertCurlToYtDlp);
             customFilenameInput.addEventListener("blur", () => {
                 const cleaned = sanitizeFilename(customFilenameInput.value);
