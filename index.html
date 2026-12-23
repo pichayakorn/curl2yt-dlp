@@ -342,7 +342,7 @@
                 margin-top: 14px;
                 font-size: 14px;
             }
-            #audio-note {
+            #fix-note {
                 margin-top: 12px;
             }
             .settings {
@@ -853,7 +853,7 @@
                         <p class="warning" id="broken-warning" role="alert" hidden></p>
                         <p class="warning" id="segment-warning" hidden>This link looks like one small piece of the video (<b>.ts</b> or <b>.m4s</b>), so you would only get a few seconds. Copy the <b>master</b> or <b>.m3u8</b> request instead.</p>
                         <pre class="cmd" id="command" tabindex="0" aria-label="yt-dlp command"></pre>
-                        <p class="note" id="audio-note" role="status" hidden></p>
+                        <p class="note" id="fix-note" role="status" hidden></p>
                     </section>
 
                     <section class="panel settings">
@@ -945,8 +945,10 @@
             let commandText = "";
             let listCommandText = "";
             let qualityCheckId = 0;
-            let separateAudio = false;
-            let copied = false; // Whether the command for this link was copied
+            let separateAudio = false; // Sound in a separate file that yt-dlp would leave out
+            let listedAudio = false; // Sound in a separate file that yt-dlp joins itself
+            let disguised = { video: false, audio: false }; // Pieces that ffmpeg mistakes for pictures
+            let copiedFixes = null; // The fixes in the command copied for this link, or null
             let inTransition = false;
 
             /* ---------- Motion ---------- */
@@ -1314,7 +1316,10 @@
                 // Without this, yt-dlp skips missing pieces and saves a broken video
                 const command = [["yt-dlp"], ["--abort-on-unavailable-fragments"]];
                 if (options.fast) command.push(["-N", "8"]);
-                if (options.remux || options.separateAudio) command.push(["--remux-video", "mp4"]);
+                const { disguised } = options;
+                const asVideo = (track) => (disguised[track] ? [["-f", "mpegts"]] : []);
+                const unreadable = disguised.video && !options.separateAudio && !options.listedAudio;
+                if ((options.remux && !unreadable) || options.separateAudio) command.push(["--remux-video", "mp4"]);
                 if (options.quality) command.push(["-S", `'res:${options.quality}'`]);
                 command.push(...sent);
                 if (options.separateAudio) {
@@ -1324,10 +1329,22 @@
                     command.push(["-f", "'bv*,ba'"]);
                     command.push(["-o", quote(`${name}.%(vcodec&audio|video)s.%(ext)s`)]);
                     command.push(["", quote(source.url)]);
-                    command.push(["&& ffmpeg"], ["-i", video], ["-i", audio], ["-map", "0:v"], ["-map", "1:a"], ["-c", "copy"]);
+                    command.push(["&& ffmpeg"], ...asVideo("video"), ["-i", video], ...asVideo("audio"), ["-i", audio]);
+                    command.push(["-map", "0:v"], ["-map", "1:a"], ["-c", "copy"]);
                     command.push(["", quote(`${name}.${options.remux ? "mp4" : "mkv"}`)]);
                     command.push(["&& rm", `${video} ${audio}`]);
+                } else if (unreadable) {
+                    // yt-dlp would save this as it is, and most players can't open it
+                    const name = plainFilename(options.name, source.url);
+                    const raw = quote(`${name}.raw.mp4`);
+                    command.push(["-o", raw], ["", quote(source.url)]);
+                    command.push(["&& ffmpeg"], ...asVideo("video"), ["-i", raw], ["-map", "'0:v?'"], ["-map", "'0:a?'"], ["-c", "copy"]);
+                    command.push(["", quote(`${name}.${options.remux ? "mp4" : "mkv"}`)]);
+                    command.push(["&& rm", raw]);
                 } else {
+                    // yt-dlp joins these itself; the numbers are ffmpeg's inputs, video first
+                    if (disguised.video) command.push(["--ppa", "'Merger+ffmpeg_i1:-f mpegts'"]);
+                    if (disguised.audio) command.push(["--ppa", "'Merger+ffmpeg_i2:-f mpegts'"]);
                     command.push(["-o", quote(`${sanitizeFilename(options.name) || "%(title)s"}.%(ext)s`)]);
                     command.push(["", quote(source.url)]);
                 }
@@ -1429,23 +1446,44 @@
                 );
             }
 
-            // Reads the start of one piece: true when it is gone or empty, null when the site won't say
-            async function isPieceMissing(url) {
+            // The playlist of the separate sound file that a "master" playlist uses, if any
+            function audioUrl(text, baseUrl) {
+                const used = [...text.matchAll(/^#EXT-X-STREAM-INF:.*$/gm)].map(([line]) => line.match(/[:,]AUDIO="([^"]*)"/)?.[1]);
+                const line = [...text.matchAll(/^#EXT-X-MEDIA:.*$/gm)]
+                    .map(([media]) => media)
+                    .find((media) => /[:,]TYPE=AUDIO\b/.test(media) && /[:,]URI="/.test(media) && used.includes(media.match(/[:,]GROUP-ID="([^"]*)"/)?.[1] ?? null));
+                return line ? new URL(line.match(/[:,]URI="([^"]*)"/)[1], baseUrl).href : "";
+            }
+
+            // Some sites hide video behind a tiny BMP, GIF or WebP, and ffmpeg then reads the whole file as a
+            // picture. Other picture types don't fool it, and forcing the format would break those.
+            function isDisguised(bytes) {
+                const start = String.fromCharCode(...bytes.subarray(0, 4));
+                if (!start.startsWith("BM") && start !== "GIF8" && start !== "RIFF") return false;
+                // MPEG-TS has the byte 0x47 every 188 bytes
+                return bytes.some((byte, i) => i > 4 && byte === 0x47 && bytes[i + 188] === 0x47 && bytes[i + 376] === 0x47);
+            }
+
+            // Reads the start of one piece: "missing" when it is gone or empty, null when the site won't say
+            async function readPiece(url) {
                 const controller = new AbortController();
                 const timer = setTimeout(() => controller.abort(), 10000);
                 try {
                     const response = await fetch(url, { credentials: "omit", signal: controller.signal });
-                    if (response.status === 404 || response.status === 410) return true;
+                    if (response.status === 404 || response.status === 410) return "missing";
                     if (!response.ok) return null;
                     const reader = response.body.getReader();
+                    const bytes = new Uint8Array(4000);
                     let size = 0;
-                    // Some hosts replace removed pieces with a blank image of under 100 bytes
-                    while (size < 1000) {
+                    while (size < bytes.length) {
                         const { done, value } = await reader.read();
-                        if (done) return true;
+                        if (done) break;
+                        bytes.set(value.subarray(0, bytes.length - size), size);
                         size += value.length;
                     }
-                    return false;
+                    // Some hosts replace removed pieces with a blank image of under 100 bytes
+                    if (size < 1000) return "missing";
+                    return isDisguised(bytes) ? "disguised" : "ok";
                 } catch (_) {
                     return null;
                 } finally {
@@ -1454,19 +1492,28 @@
                 }
             }
 
-            // Checks up to 12 pieces spread over the whole video
-            async function checkPieces(playlist, checkId) {
-                if (!playlistDuration(playlist.text)) return;
+            // Reads up to "limit" pieces spread over the whole video
+            function readPieces(playlist, limit) {
                 const pieces = playlist.text.split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !line.startsWith("#"));
-                const count = Math.min(12, pieces.length);
+                const count = Math.min(limit, pieces.length);
                 const picks = Array.from({ length: count }, (_, i) => pieces[Math.round((i * (pieces.length - 1)) / Math.max(1, count - 1))]);
-                const results = await Promise.all([...new Set(picks)].map((piece) => isPieceMissing(new URL(piece, playlist.url).href)));
+                return Promise.all([...new Set(picks)].map((piece) => readPiece(new URL(piece, playlist.url).href)));
+            }
+
+            async function checkPieces(playlist, audio, checkId) {
+                if (!playlistDuration(playlist.text)) return;
+                const [video, sound] = await Promise.all([
+                    readPieces(playlist, 12),
+                    audio ? fetchPlaylist(audio).then((list) => readPieces(list, 2)).catch(() => []) : [],
+                ]);
                 if (checkId !== qualityCheckId) return;
-                const missing = results.filter((result) => result === true).length;
-                const checked = results.filter((result) => result !== null).length;
+                const missing = video.filter((result) => result === "missing").length;
+                const checked = video.filter((result) => result !== null).length;
                 if (missing) {
                     showWarning("broken-warning", `Don't download this one: ${missing} of the ${checked} pieces checked are missing, so the video would be broken. Look for another copy.`);
                 }
+                disguised = { video: video.includes("disguised"), audio: sound.includes("disguised") };
+                renderCommand();
             }
 
             // Returns 0 when the length is unknown, such as for a live stream
@@ -1572,10 +1619,31 @@
                 });
             }
 
+            function resetFixes() {
+                separateAudio = false;
+                listedAudio = false;
+                disguised = { video: false, audio: false };
+            }
+
+            // Identifies the fixes in the current command, to tell when a copied one is out of date
+            function currentFixes() {
+                return [separateAudio && "sound", disguised.video && "video", disguised.audio && "audio"].filter(Boolean).join(" ");
+            }
+
+            function describeFixes() {
+                const notes = [];
+                if (separateAudio) notes.push("This video's sound is a separate file, so the command downloads both and joins them with ffmpeg.");
+                if (disguised.video || disguised.audio) notes.push("This site disguises its video as pictures, so the command tells ffmpeg to read it as video.");
+                if (notes.length && copiedFixes !== null && copiedFixes !== currentFixes()) {
+                    notes.push("Copy it again, because the one you copied won't save a working video.");
+                }
+                return notes.join(" ");
+            }
+
             async function checkQualities() {
                 const checkId = ++qualityCheckId;
                 const { url } = request;
-                separateAudio = false;
+                resetFixes();
                 showWarning("broken-warning", "");
                 if (!/^https?:\/\//i.test(url) || isSegmentChunkUrl(url)) {
                     showQualities(DEFAULT_QUALITIES);
@@ -1606,7 +1674,9 @@
                     }
                     if (checkId !== qualityCheckId) return;
                     separateAudio = isMaster && hasUnlistedAudio(playlist.text);
-                    if (media) checkPieces(media, checkId);
+                    const audio = isMaster ? audioUrl(playlist.text, playlist.url) : "";
+                    listedAudio = Boolean(audio) && !separateAudio;
+                    if (media) checkPieces(media, audio, checkId);
 
                     const length = duration ? `Length ${formatDuration(duration)}` : "";
                     if (!isMaster) {
@@ -1654,6 +1724,8 @@
                     impersonate: $("impersonate-chrome").checked,
                     quality,
                     separateAudio,
+                    listedAudio,
+                    disguised,
                     name: nameInput.value.trim(),
                 });
                 const text = joinCommand(built.command);
@@ -1661,10 +1733,8 @@
                     commandText = text;
                     resize($("out"), () => {
                         showCommand($("command"), built.command);
-                        $("audio-note").hidden = !separateAudio;
-                        $("audio-note").textContent = separateAudio
-                            ? `This video's sound is a separate file, so the command downloads both and joins them with ffmpeg.${copied ? " Copy it again, because the one you copied has no sound." : ""}`
-                            : "";
+                        $("fix-note").textContent = describeFixes();
+                        $("fix-note").hidden = !$("fix-note").textContent;
                     });
                 }
                 listCommandText = joinCommand(built.list);
@@ -1679,12 +1749,16 @@
 
                 // Filename help always takes one line, so typing never moves the page
                 const typed = sanitizeFilename(nameInput.value);
-                const name = typed && separateAudio ? plainFilename(typed, url) : typed;
+                // These commands name their files twice, so they can't use the video's own title
+                const twoSteps = separateAudio || (disguised.video && !listedAudio);
+                const name = typed && twoSteps ? plainFilename(typed, url) : typed;
                 const generic = isGenericStreamName(url);
-                const ext = $("remux-mp4").checked ? "mp4" : separateAudio ? "mkv" : "...";
+                const ext = $("remux-mp4").checked ? "mp4" : twoSteps ? "mkv" : "...";
                 $("name-hint").textContent = name
                     ? `Saves as ${name}.${ext}`
-                    : generic
+                    : twoSteps
+                      ? `Name it, or it saves as ${plainFilename("", url)}.${ext}`
+                      : generic
                       ? `Name it, or it saves as ${generic.replace(/\.[^.]*$/, "")}.${ext}`
                       : "Leave empty to use the video's own title";
                 document.querySelector(".name").classList.toggle("missing", needsName());
@@ -1742,7 +1816,7 @@
                 }
                 const isNewLink = !request || request.url !== parsed.url;
                 request = parsed;
-                copied = copied && !isNewLink;
+                if (isNewLink) copiedFixes = null;
                 const show = () => {
                     root.dataset.view = "done";
                     setStartNote(START_NOTE);
@@ -1778,8 +1852,8 @@
                     request = null;
                     quality = "";
                     commandText = "";
-                    separateAudio = false;
-                    copied = false;
+                    resetFixes();
+                    copiedFixes = null;
                     curlInput.value = "";
                     nameInput.value = "";
                     root.dataset.view = "start";
@@ -1838,7 +1912,7 @@
                 button.addEventListener("click", async () => {
                     const isCommand = button.dataset.copy === "command";
                     const success = await copyText(isCommand ? commandText : listCommandText);
-                    if (success && isCommand) copied = true;
+                    if (success && isCommand) copiedFixes = currentFixes();
                     $("live").textContent = "";
                     if (success) {
                         button.classList.add("swapped");

@@ -35,6 +35,7 @@ To bypass this, you typically copy the network request from your browser's Devel
 - **Segment Chunk Warning**: Detects if you accidentally copied an individual stream chunk (`.ts` / `.m4s`) instead of the master manifest (`.m3u8` / `.mpd`).
 - **No Broken Videos**: Every command uses `--abort-on-unavailable-fragments`, so yt-dlp stops when a piece can't be downloaded instead of skipping it. The page also checks up to 12 pieces when you paste and warns you if any are missing or empty, when the site allows it.
 - **Separate Audio**: Some playlists keep the sound in a separate file without saying so, and yt-dlp then saves a silent video. The page detects this and gives you a command that downloads both and joins them with `ffmpeg`.
+- **Disguised Video**: Some sites hide each piece of video behind a tiny BMP, GIF or WebP picture, so `ffmpeg` mistakes the download for an image. The page detects this and adds `-f mpegts` where it is needed, when the site allows the check.
 - **Remux to MP4**: `--remux-video mp4` toggle (enabled by default) to ensure video and audio streams are packaged cleanly into a standard MP4 file.
 - **User-Agent Extraction**: Identifies `user-agent` and isolates it into `--user-agent '<UA>'`.
 - **Browser Impersonation**: Optional `--impersonate chrome` toggle (off by default) for servers that return `403 Forbidden` based on TLS fingerprinting. Replaces `--user-agent` and requires `curl_cffi` (`pip install "yt-dlp[default,curl-cffi]"`).
