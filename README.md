@@ -33,7 +33,8 @@ To bypass this, you typically copy the network request from your browser's Devel
 - **Fast Concurrent Downloads**: Includes a `-N 8` (`--concurrent-fragments 8`) option to download HLS/DASH fragments in parallel, boosting download speeds by up to 5x–10x.
 - **Header Translation & Bloat Sanitization**: Maps essential headers (`-H`) into `--add-header`, while stripping browser clutter (`sec-ch-*`, `sec-fetch-*`, `priority`, `accept-encoding`).
 - **Segment Chunk Warning**: Detects if you accidentally copied an individual stream chunk (`.ts` / `.m4s`) instead of the master manifest (`.m3u8` / `.mpd`).
-- **No Broken Videos**: Every command uses `--abort-on-unavailable-fragments`, so yt-dlp stops when a piece can't be downloaded instead of skipping it. The page also checks up to 12 pieces when you paste and warns you if any are missing or empty, when the site allows it.
+- **No Broken Videos**: Every command uses `--abort-on-unavailable-fragments`, so yt-dlp stops when a piece can't be downloaded instead of skipping it. The page also checks up to 12 pieces when you paste and warns you if any are missing or empty. If it can't check some of them from your device, it says so.
+- **Tidy Failed Downloads**: Unfinished files go in an `unfinished` folder (`-P temp:unfinished`), so a failed download never clutters your videos. Run the same command again to continue, or delete the folder.
 - **Separate Audio**: Some playlists keep the sound in a separate file without saying so, and yt-dlp then saves a silent video. The page detects this and gives you a command that downloads both and joins them with `ffmpeg`.
 - **Disguised Video**: Some sites hide each piece of video behind a tiny BMP, GIF or WebP picture, so `ffmpeg` mistakes the download for an image. The page detects this and adds `-f mpegts` where it is needed, when the site allows the check.
 - **Remux to MP4**: `--remux-video mp4` toggle (enabled by default) to ensure video and audio streams are packaged cleanly into a standard MP4 file.
@@ -65,7 +66,7 @@ To bypass this, you typically copy the network request from your browser's Devel
    - Click **Copy command**, or press `Enter` right after pasting.
    - Paste and run the command in your terminal:
      ```bash
-     yt-dlp --abort-on-unavailable-fragments --add-header '...' --user-agent '...' -o '%(title)s.%(ext)s' 'https://...'
+     yt-dlp -P temp:unfinished --abort-on-unavailable-fragments --add-header '...' --user-agent '...' -o '%(title)s.%(ext)s' 'https://...'
      ```
 
 ---
