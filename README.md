@@ -24,7 +24,7 @@ To bypass this, you typically copy the network request from your browser's Devel
 
 - **Instant Parsing**: Paste anywhere on the page, or use **Paste from clipboard**, and the command is ready. Press `Enter` right after pasting to copy it.
 - **Paste Checks**: Accepts a cURL command or a plain link. Anything else, such as a PowerShell or yt-dlp command, gets a short explanation and never replaces the command already on the page.
-- **Themes**: 22 color themes from [Omarchy](https://omarchy.org/). Press `T`, browse with the arrow keys, and press `Enter`. Your choice is remembered.
+- **Themes**: 22 color themes from [Omarchy](https://omarchy.org/). Press `T`, browse with the arrow keys, and press `Enter`. Your choice is remembered. Tick **Random daily** in the picker for a different theme each day, or press **Shuffle** to skip one.
 - **Fits Every Screen**: Two columns on a full desktop, one on half a screen, and a fixed copy button on phones.
 - **Pasted cURL Summary**: Shows the file, host, and how many headers were kept instead of the full cURL. Click **Edit** to see or change it.
 - **Smart Title Extraction**: Scans the `Referer` URL and media path for video titles or media codes and provides a 1-click chip to populate the output filename.
